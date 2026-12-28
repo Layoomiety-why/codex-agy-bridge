@@ -1,5 +1,5 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
- Title="忆桥   ·   Codex AGY Bridge" Width="840" Height="780" MinHeight="660" MinWidth="735"
+ Title="忆桥   ·   Codex AGY Bridge" Width="790" Height="740" MinHeight="660" MinWidth="735"
  MaxHeight="{Binding Source={x:Static SystemParameters.WorkArea},Path=Height}" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  WindowStartupLocation="CenterScreen" FontFamily="Microsoft YaHei UI" FontSize="14" Background="#F5F7FA" Foreground="#192D41">
  <Window.Resources>
@@ -17,53 +17,59 @@
    </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style TargetType="CheckBox"><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Foreground" Value="#183349"/></Style>
- </Window.Resources>
- <Grid Margin="26,20">
-  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-  <DockPanel Margin="0,0,0,16">
-   <Border DockPanel.Dock="Right" Background="#DDEFEA" CornerRadius="16" Padding="14,6" VerticalAlignment="Center">
-    <TextBlock Name="Badge" Foreground="#126C61" FontWeight="SemiBold"/>
-   </Border>
-   <StackPanel>
-    <StackPanel Orientation="Horizontal">
-     <TextBlock FontSize="26" FontWeight="Bold" Text="忆桥"/>
-     <TextBlock Margin="12,10,0,0" Foreground="#527083" Text="Codex  ×  Antigravity     /     v0.2.0"/>
-    </StackPanel>
-    <TextBlock Name="Summary" Margin="0,5,0,0" FontSize="13" Foreground="#536B80"/>
-   </StackPanel>
-  </DockPanel>
-  <Border Grid.Row="1" Background="#E2F1EF" CornerRadius="12" Padding="20,14" Margin="0,0,0,12">
-   <StackPanel>
-    <CheckBox Name="Reverse" FontSize="16" FontWeight="SemiBold" Content="Codex → Antigravity   ·   所有新对话使用全局记忆"/>
-    <TextBlock TextWrapping="Wrap" FontSize="13" Foreground="#385C60" Margin="0,7,0,0" Text="普通对话和项目对话都会收到检索规则与全局摘要，可能包含个人偏好及其他项目信息。"/>
-   </StackPanel>
-  </Border>
-  <Border Grid.Row="2" CornerRadius="12" Background="White" Padding="20,14">
-   <DockPanel>
-    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-     <Button Name="Refresh" DockPanel.Dock="Right" Padding="12,5" Content="刷新列表"/>
-     <TextBlock Text="Antigravity → Codex   ·   选填" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+  <Style x:Key="Switch" TargetType="CheckBox">
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+    <DockPanel>
+     <Border DockPanel.Dock="Right" Name="Track" CornerRadius="13" Width="48" Height="26" Background="#8998A6">
+      <Ellipse Name="Knob" Width="20" Height="20" Margin="3" HorizontalAlignment="Left" Fill="White"/>
+     </Border>
+     <ContentPresenter VerticalAlignment="Center" TextElement.FontSize="17" TextElement.FontWeight="SemiBold"/>
     </DockPanel>
-    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" Text="只勾选要提交给 Codex 的项目。留空也能使用上方的全局记忆。" Foreground="#536B80" FontSize="13"/>
-    <TextBlock DockPanel.Dock="Bottom" Name="Count" FontSize="13" Margin="0,10,0,0" Foreground="#157568"/>
-    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Name="Rows"/></ScrollViewer>
-   </DockPanel>
-  </Border>
-  <Border Grid.Row="3" CornerRadius="12" Background="White" Margin="0,12,0,12" Padding="20,14">
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsChecked" Value="True"><Setter TargetName="Track" Property="Background" Value="#107368"/><Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Track" Property="BorderBrush" Value="#143550"/><Setter TargetName="Track" Property="BorderThickness" Value="1"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="0,7,0,0"/><Setter Property="Foreground" Value="#435F72"/></Style>
+ </Window.Resources>
+ <ScrollViewer VerticalScrollBarVisibility="Auto">
+ <StackPanel Margin="26,18">
+  <DockPanel Margin="0,0,0,16">
+   <Button Name="Refresh" DockPanel.Dock="Right" Content="刷新状态"/>
+   <TextBlock FontSize="24" FontWeight="Bold" Text="忆桥    /    v0.3.0" Margin="0" Foreground="#192D41"/>
+  </DockPanel>
+  <Border Background="#E2F1EF" CornerRadius="12" Padding="20,16">
    <StackPanel>
-    <TextBlock FontSize="17" FontWeight="SemiBold" Text="提交设置" Margin="0,0,0,10"/>
-    <CheckBox Name="History" Content="本次一并提交所选项目的过往消息（默认从首次启用时开始）"/>
-    <CheckBox Name="Schedule" Margin="0,10" Content="每 30 分钟同步一次，仅登录时运行"/>
+    <CheckBox Name="Inject" Style="{StaticResource Switch}" Content="Codex → Antigravity    全局记忆注入"/>
+    <TextBlock Text="桌面端与 CLI 的所有新对话都会收到检索规则和全局摘要，可能包含其他项目及个人偏好。"/>
+    <TextBlock Name="Output" FontSize="13"/>
    </StackPanel>
   </Border>
-  <StackPanel Grid.Row="4">
-   <TextBlock Name="Report" TextWrapping="Wrap" Foreground="#496379" Margin="0,0,0,12" FontSize="13"/>
-   <DockPanel>
-    <Button Name="Apply" Content="保存并同步" DockPanel.Dock="Right" Background="#126D65" Foreground="White"/>
-    <Button Name="Now" Content="立即同步" DockPanel.Dock="Right" Margin="0,0,10,0"/>
-    <Button Name="Pause" Content="暂停" DockPanel.Dock="Left"/>
-    <Button Name="Remove" Content="解除接入" Background="Transparent" Foreground="#8A4D40" HorizontalAlignment="Left"/>
-   </DockPanel>
-  </StackPanel>
- </Grid>
+  <Border CornerRadius="12" Background="White" Padding="20,16" Margin="0,12">
+   <StackPanel>
+    <CheckBox Name="Collect" Style="{StaticResource Switch}" Content="Antigravity → Codex    对话采集与记忆整合"/>
+    <TextBlock Text="采集桌面端和 CLI 的普通对话及所有新旧项目（含多目录）。默认仅采集开启期间的消息。"/>
+    <CheckBox Name="History" Margin="0,14,0,0" Content="导入两端所有可访问的历史对话，包括停用期间的消息"/>
+    <TextBlock Name="Progress" Foreground="#126D65"/>
+    <DockPanel Margin="0,14,0,0">
+     <Button Name="Now" DockPanel.Dock="Right" Content="立即同步" Background="#126D65" Foreground="White"/>
+     <TextBlock Text="自动同步间隔" VerticalAlignment="Center" Margin="0,0,12,0"/>
+     <ComboBox Name="Schedule" Width="112" Height="32" VerticalContentAlignment="Center" HorizontalAlignment="Left"/>
+    </DockPanel>
+    <TextBlock FontSize="13" Text="登录 Windows 后由计划任务运行，可关闭窗口。暂停会保留进度，无法撤回已提交资料。"/>
+   </StackPanel>
+  </Border>
+  <Border Background="White" CornerRadius="12" Padding="20,14">
+   <StackPanel>
+    <TextBlock Text="采集对话    →    提交资料    →    Codex 后台整合" FontWeight="SemiBold" Foreground="#126D65" Margin="0" FontSize="16"/>
+    <TextBlock Name="Report"/><TextBlock Name="Total"/><TextBlock Name="Updates"/>
+    <TextBlock FontSize="13" Text="整合受 Codex 调度和额度影响，提交后可能需要等待。文件更新时间无法证明每条对话都已收录。"/>
+   </StackPanel>
+  </Border>
+  <TextBlock Name="Notice" Foreground="#984233"/>
+  <Button Name="Remove" Content="恢复原始配置" Foreground="#8A4D40" Background="Transparent" HorizontalAlignment="Left"/>
+ </StackPanel>
+ </ScrollViewer>
 </Window>

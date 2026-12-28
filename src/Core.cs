@@ -11,10 +11,13 @@ using System.Globalization;
 using Map = System.Collections.Generic.Dictionary<string,object>;
 
 class Options {
-    public string[] Projects = new string[0];
-    public bool Enabled, Inject, Timer, GlobalInjection;
-    public Dictionary<string,string> Since = new Dictionary<string,string>();
+    public int Schema, Minutes=30;
+    public bool Inject, Collect, History, Timer;
     public string InstalledHook;
+    public List<Period> Periods=new List<Period>();
+}
+class Period {
+    public long Start, End=long.MaxValue;
 }
 class Session {
     public string Project, Platform, Id, FileName;
@@ -70,7 +73,8 @@ partial class Bridge {
     [DllImport("winsqlite3")] static extern IntPtr sqlite3_column_text16(IntPtr stmt,int col);
     [DllImport("winsqlite3")] static extern int sqlite3_finalize(IntPtr stmt);
     [DllImport("winsqlite3")] static extern int sqlite3_close(IntPtr db);
-    static List<Session> Discover() {
+    static List<Session> Discover(out int missing) {
+        missing=0;
         var result=new List<Session>();
         foreach(string platform in new[]{"antigravity","antigravity-cli"}) {
             string root=Path.Combine(Gemini,platform), file=Path.Combine(root,"conversation_summaries.db");
@@ -85,13 +89,14 @@ partial class Bridge {
                     string id=Marshal.PtrToStringUni(sqlite3_column_text16(stmt,0));
                     string raw=Marshal.PtrToStringUni(sqlite3_column_text16(stmt,1));
                     Guid uuid;
-                    if(!Guid.TryParseExact(id,"D",out uuid)||String.IsNullOrWhiteSpace(raw))continue;
-                    string[] paths=Json.Deserialize<string[]>(raw);
-                    if(paths==null||paths.Length!=1||String.IsNullOrWhiteSpace(paths[0]))continue;
-                    string project=Normalize(paths[0]);
-                    if(project.Length<=2)continue;
+                    if(!Guid.TryParseExact(id,"D",out uuid))continue;
+                    var paths=String.IsNullOrWhiteSpace(raw)?null:Json.Deserialize<string[]>(raw);
+                    string project=String.Join(" | ",(paths??new string[0]).Where(x=>!String.IsNullOrWhiteSpace(x))
+                        .Select(x=>{string local=Normalize(x);return local.Length>0?local:x;}));
+                    if(project.Length==0)project="(no workspace)";
                     string log=Path.Combine(root,"brain",id,".system_generated","logs","transcript_full.jsonl");
                     if(File.Exists(log))result.Add(new Session{Project=project,Platform=platform,Id=id,FileName=log});
+                    else missing++;
                 }
                 if(rc!=101)throw new IOException(platform+" 会话目录暂不可读，请重试");
             } finally {if(stmt!=IntPtr.Zero)sqlite3_finalize(stmt);if(db!=IntPtr.Zero)sqlite3_close(db);}
@@ -106,19 +111,23 @@ For each retained item in MEMORY.md preserve platform, project, conversation_id 
     static string Hash(string s) {
         using(var hash=SHA256.Create())return BitConverter.ToString(hash.ComputeHash(Utf.GetBytes(s))).Replace("-","");
     }
-    static int Publish(Session s,DateTimeOffset since,ref int blocked) {
-        string name=s.Platform+"-"+s.Id;
-        string statePath=Path.Combine(Data,"progress",name+".json");
-        var state=Read<Dictionary<string,string>>(statePath);
+    static string Name(Session s){return s.Platform+"-"+s.Id;}
+    static string Progress(Session s){return Path.Combine(Data,"progress",Name(s)+".json");}
+    static string Signature(Session s,Options opt) {
         var file=new FileInfo(s.FileName);
-        string signature=file.Length+"|"+file.LastWriteTimeUtc.Ticks+"|"+since.UtcTicks;
-        string previous;
-        if(state.TryGetValue("_signature",out previous)&&previous==signature)return 0;
+        return file.Length+"|"+file.LastWriteTimeUtc.Ticks+"|"+(opt.History?"all":Hash(Json.Serialize(opt.Periods)));
+    }
+    static int Publish(Session s,Options opt,Dictionary<string,string> state,string signature,ref int blocked) {
+        string name=Name(s),statePath=Progress(s);
         var items=new List<string>();
         var serializer=Json;
         using(var fs=new FileStream(s.FileName,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))
         using(var reader=new StreamReader(fs,Utf)) {
-            if(fs.Length==0)return 0;
+            if(fs.Length==0) {
+                state["_signature"]=signature;
+                Save(statePath,serializer.Serialize(state));
+                return 0;
+            }
             fs.Seek(-1,SeekOrigin.End);
             bool complete=fs.ReadByte()==10;
             fs.Position=0;
@@ -135,7 +144,8 @@ For each retained item in MEMORY.md preserve platform, project, conversation_id 
                 DateTimeOffset stamp;
                 if(!DateTimeOffset.TryParse(time,CultureInfo.InvariantCulture,DateTimeStyles.AssumeUniversal,out stamp)||step=="")
                     throw new InvalidDataException("消息没有时间或位置");
-                if(stamp<since)continue;
+                if(!opt.History&&!opt.Periods.Any(p=>stamp.UtcTicks>=p.Start&&stamp.UtcTicks<p.End))continue;
+                if(!Regex.IsMatch(step,@"^[0-9]+$"))throw new InvalidDataException("消息位置异常");
                 string body=Val(row,"content");
                 if(user) {
                     var match=Regex.Match(body,@"(?s)<USER_REQUEST>(.*?)</USER_REQUEST>");
@@ -174,23 +184,67 @@ For each retained item in MEMORY.md preserve platform, project, conversation_id 
         if(Directory.Exists(Ext)&&(!File.Exists(path)||File.ReadAllText(path)!=Instructions))
             throw new IOException("已有其他 antigravity 扩展，已停止以避免覆盖");
     }
+    static readonly string HistoryStatus=Path.Combine(Data,"history.txt");
+    static readonly string Total=Path.Combine(Data,"total.txt");
+#if FIXTURE
+    const int Batch=3;
+#else
+    const int Batch=40;
+#endif
+    static bool Submitted(Dictionary<string,string> state) {
+        return state.Keys.Any(k=>!k.StartsWith("_"));
+    }
     static int Sync() {
-        var options=Read<Options>(Config);
-        if(!options.Enabled||options.Projects.Length==0)return 0;
+        var options=Load();
+        if(!options.Collect)return 0;
+        try {return Scan(options);}
+        catch(Exception e) {
+            Save(Status,DateTime.Now+" 同步失败 · "+e.Message);
+            if(options.History)Save(HistoryStatus,"本批未完成，等待重试");
+            throw;
+        }
+    }
+    static int Scan(Options options) {
         ValidateExtension();
+        int missing;
+        var sessions=Discover(out missing);
         string path=Path.Combine(Ext,"instructions.md");
         if(!File.Exists(path))Save(path,Instructions);
-        int count=0,errors=0,blocked=0,seen=0;
+        int count=0,errors=0,blocked=0,done=0,submitted=0,batch=0;
         string why="";
-        foreach(var session in Discover()) {
-            if(!options.Projects.Contains(session.Project,StringComparer.OrdinalIgnoreCase))continue;
-            seen++;
+        var known=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // Finish untouched history first. Changed transcripts already scanned in full
+        // can continue receiving incremental updates while the backlog drains.
+        foreach(var session in sessions) {
             try {
-                count+=Publish(session,DateTimeOffset.Parse(options.Since[session.Project.ToLowerInvariant()],CultureInfo.InvariantCulture),ref blocked);
+                // Untouched old files cannot contain new local writes.
+                if(!options.History&&!File.Exists(Progress(session))&&
+                    File.GetLastWriteTimeUtc(session.FileName).Ticks<options.Periods.First().Start)continue;
+                var state=Read<Dictionary<string,string>>(Progress(session));
+                known.Add(Progress(session));
+                bool prior=Submitted(state);
+                if(prior)submitted++;
+                string signature=Signature(session,options),previous;
+                state.TryGetValue("_signature",out previous);
+                if(previous!=signature) {
+                    bool backlog=options.History&&(previous==null||!previous.EndsWith("|all"));
+                    if(backlog&&batch>=Batch)continue;
+                    int added=Publish(session,options,state,signature,ref blocked);
+                    if(backlog)batch++;
+                    if(!prior&&added>0)submitted++;
+                    count+=added;
+                }
+                done++;
             } catch(Exception e){errors++;why=" · "+e.GetType().Name+" / "+session.Id;}
         }
-        Save(Status,DateTime.Now.ToString("MM-dd HH:mm")+"   检查 "+seen+" 个会话，提交 "+count+" 条，敏感跳过 "+blocked+" 条，失败 "+errors+why+
-            (count>0?"。整合结果未知":""));
+        string progress=Path.Combine(Data,"progress");
+        if(Directory.Exists(progress))
+            foreach(var p in Directory.EnumerateFiles(progress,"antigravity-*.json"))
+                if(!known.Contains(p)&&Submitted(Read<Dictionary<string,string>>(p)))submitted++;
+        Save(Total,submitted.ToString());
+        if(options.History)Save(HistoryStatus,(sessions.Count==0?"未发现可访问日志":
+            done==sessions.Count?"可访问历史已处理完成":"处理中")+"  "+done+" / "+sessions.Count+" 个会话");
+        Save(Status,DateTime.Now.ToString("yyyy-MM-dd HH:mm")+"   本次提交 "+count+" 条，敏感跳过 "+blocked+" 条，失败 "+errors+why+(missing>0?"，缺少日志 "+missing+" 个":""));
         return errors==0?0:2;
     }
 }
