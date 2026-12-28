@@ -12,7 +12,7 @@ using Map = System.Collections.Generic.Dictionary<string,object>;
 
 class Options {
     public string[] Projects = new string[0];
-    public bool Enabled, Inject, Timer;
+    public bool Enabled, Inject, Timer, GlobalInjection;
     public Dictionary<string,string> Since = new Dictionary<string,string>();
     public string InstalledHook;
 }
@@ -176,7 +176,7 @@ For each retained item in MEMORY.md preserve platform, project, conversation_id 
     }
     static int Sync() {
         var options=Read<Options>(Config);
-        if(!options.Enabled)return 0;
+        if(!options.Enabled||options.Projects.Length==0)return 0;
         ValidateExtension();
         string path=Path.Combine(Ext,"instructions.md");
         if(!File.Exists(path))Save(path,Instructions);

@@ -75,8 +75,10 @@ def exercise(base):
     run('sync')
     assert len(files())==4
     def hook(*paths):return json.loads(run('hook',event={'workspacePaths':list(map(str,paths))}))
-    assert not hook(other) and not hook(work,other) and not hook()
-    assert '虚构摘要' in hook(work)['injectSteps'][0]['systemMessage']['systemMessage']
+    assert hook(other)==hook(work,other)==hook()==hook(work)
+    message=hook()['injectSteps'][0]['systemMessage']['systemMessage']
+    assert all(value in message for value in ('虚构摘要','MEMORY.md','rollout_path','普通对话'))
+    assert not json.loads(run('hook',event={'hookEventName':'Stop'}))
     cfg=home/'settings/settings.json'
     data=json.loads(cfg.read_text(encoding='utf8'))
     data['Enabled']=False
@@ -84,6 +86,23 @@ def exercise(base):
     assert not hook(work)
     run('disable')
     assert json.loads(hooks.read_text(encoding='utf8'))==original and not hook(work)
+    run('enable-global')
+    run('check')
+    run('sync')
+    data=json.loads(cfg.read_text(encoding='utf8'))
+    assert data['Projects']==[] and not data['Timer'] and data['GlobalInjection']
+    assert len(files())==4
+    assert hook()==hook(other)==json.loads(run('hook',event={'hookEventName':'SessionStart'}))
+    summary=memory/'memory_summary.md'
+    summary.write_text('开头'+'文🌳'*2500+'省略内容'+'水'*3000+'结尾',encoding='utf8')
+    text=hook()['injectSteps'][0]['systemMessage']['systemMessage']
+    assert '开头' in text and '结尾' in text and '省略内容' not in text and '�' not in text
+    summary.unlink()
+    assert '暂无摘要' in str(hook())
+    (memory/'MEMORY.md').unlink()
+    assert not hook()
+    run('disable')
+    assert json.loads(hooks.read_text(encoding='utf8'))==original
     print('PASS: UI, scope, history, metadata, filtering, paths, dedup, partial line, edit, hook, pause, removal')
 
 with tempfile.TemporaryDirectory(prefix='Yiqiao test ') as tmp:

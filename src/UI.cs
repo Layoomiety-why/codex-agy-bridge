@@ -27,19 +27,28 @@ partial class Bridge {
             var paths=selected();
             int n=sessions.Count(s=>paths.Contains(s.Project,StringComparer.OrdinalIgnoreCase));
             label("Count").Text=String.Format("已选 {0} 个项目   ·   对应 {1} 个已有会话   ·   自动排除多目录与无目录会话",paths.Length,n);
-            button("Apply").IsEnabled=n>0;
+            bool submit=paths.Length>0;
+            timer.IsEnabled=history.IsEnabled=submit;
+            if(!submit){timer.IsChecked=false;history.IsChecked=false;}
+            button("Apply").Content=submit?"保存并同步":"保存设置";
+            button("Apply").IsEnabled=submit||reverse.IsChecked==true;
         };
+        reverse.Click+=(sender,e)=>count();
         Action reload=()=>{
             saved=Read<Options>(Config);
-            sessions=Discover();
-            timer.IsChecked=saved.Timer;reverse.IsChecked=saved.Inject;history.IsChecked=false;
+            string error=null;
+            try{sessions=Discover();}
+            catch(Exception e){sessions=new List<Session>();error=e.Message;}
+            timer.IsChecked=saved.Timer;reverse.IsChecked=saved.Inject&&saved.GlobalInjection;history.IsChecked=false;
             string file=Path.Combine(Memory,"memory_summary.md");
             label("Summary").Text=File.Exists(file)?"Codex 摘要更新于 "+File.GetLastWriteTime(file).ToString("yyyy-MM-dd HH:mm")+"     ·     后台整合由 Codex 调度":"暂无 Codex 摘要，请检查记忆开关";
-            label("Badge").Text=saved.Enabled?"已启用":saved.Projects.Length==0?"未接入":"已暂停";
-            button("Now").IsEnabled=saved.Enabled;
-            button("Pause").IsEnabled=button("Remove").IsEnabled=saved.Projects.Length!=0;
+            label("Badge").Text=saved.Enabled?(saved.GlobalInjection?"全局注入已开启":"已启用"):(saved.Projects.Length==0&&!saved.Inject?"未接入":"已暂停");
+            button("Now").IsEnabled=saved.Enabled&&saved.Projects.Length>0;
+            button("Pause").IsEnabled=button("Remove").IsEnabled=saved.Inject||saved.Projects.Length!=0;
             button("Pause").Content=saved.Enabled?"暂停":"恢复";
             label("Report").Text=File.Exists(Status)?File.ReadAllText(Status):"尚未同步。保存后会将所选项目的消息提交给本机 Codex 记忆扩展。";
+            if(saved.Inject&&saved.Projects.Length==0)label("Report").Text=saved.Enabled?"全局摘要和检索规则将在新对话启动时注入。未向 Codex 提交对话。":"已暂停注入。";
+            if(error!=null)label("Report").Text="项目列表读取失败，仍可单独开启注入。"+error;
             var hookStatus=Path.Combine(Data,"hook.txt");
             if(saved.Inject&&File.Exists(hookStatus))label("Summary").Text+="     ·     上次输出摘要 "+File.ReadAllText(hookStatus);
             rows.Children.Clear();projects.Clear();
@@ -72,8 +81,9 @@ partial class Bridge {
             bool past=history.IsChecked==true;
             string confirm=label("Count").Text+"\n\n"+(past?"包括全部已有消息。":"新选项目从现在开始，已选项目继续上次进度。")+
               "\n用户消息和回复交给 Codex，可能进入全局记忆。敏感内容过滤可能漏检，解除接入不会撤回已提交的内容。"+
-              (opt.Inject?"\n将注册全局启动 Hook，仅匹配选中路径时注入跨项目摘要。":"\n不向 Antigravity 注入摘要。")+
+              (opt.Inject?"\n向所有 Antigravity 新对话注入全局摘要和检索规则，包括普通对话。":"\n不向 Antigravity 注入摘要。")+
               (opt.Timer?"\n注册每 30 分钟执行的 Windows 计划任务。":"\n仅手动同步。");
+            if(opt.Projects.Length==0)confirm="所有 Antigravity 新对话都会收到 Codex 全局摘要与检索规则，可能包含个人偏好和其他项目信息。不会提交 Antigravity 对话。";
             if(MessageBox.Show(window,confirm,"确认共享范围",MessageBoxButton.OKCancel,MessageBoxImage.Information,MessageBoxResult.Cancel)==MessageBoxResult.OK)
                 run(()=>{Configure(opt,past);return Sync();});
         };

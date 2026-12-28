@@ -1,5 +1,5 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
- Title="忆桥   ·   Codex AGY Bridge" Width="840" Height="742" MinHeight="590" MinWidth="735"
+ Title="忆桥   ·   Codex AGY Bridge" Width="840" Height="780" MinHeight="660" MinWidth="735"
  MaxHeight="{Binding Source={x:Static SystemParameters.WorkArea},Path=Height}" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  WindowStartupLocation="CenterScreen" FontFamily="Microsoft YaHei UI" FontSize="14" Background="#F5F7FA" Foreground="#192D41">
  <Window.Resources>
@@ -19,7 +19,7 @@
   <Style TargetType="CheckBox"><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Foreground" Value="#183349"/></Style>
  </Window.Resources>
  <Grid Margin="26,20">
-  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <DockPanel Margin="0,0,0,16">
    <Border DockPanel.Dock="Right" Background="#DDEFEA" CornerRadius="16" Padding="14,6" VerticalAlignment="Center">
     <TextBlock Name="Badge" Foreground="#126C61" FontWeight="SemiBold"/>
@@ -27,32 +27,36 @@
    <StackPanel>
     <StackPanel Orientation="Horizontal">
      <TextBlock FontSize="26" FontWeight="Bold" Text="忆桥"/>
-     <TextBlock Margin="12,10,0,0" Foreground="#527083" Text="Codex  ×  Antigravity     /     v0.1.0"/>
+     <TextBlock Margin="12,10,0,0" Foreground="#527083" Text="Codex  ×  Antigravity     /     v0.2.0"/>
     </StackPanel>
     <TextBlock Name="Summary" Margin="0,5,0,0" FontSize="13" Foreground="#536B80"/>
    </StackPanel>
   </DockPanel>
-  <Border Grid.Row="1" CornerRadius="12" Background="White" Padding="20,14">
+  <Border Grid.Row="1" Background="#E2F1EF" CornerRadius="12" Padding="20,14" Margin="0,0,0,12">
+   <StackPanel>
+    <CheckBox Name="Reverse" FontSize="16" FontWeight="SemiBold" Content="Codex → Antigravity   ·   所有新对话使用全局记忆"/>
+    <TextBlock TextWrapping="Wrap" FontSize="13" Foreground="#385C60" Margin="0,7,0,0" Text="普通对话和项目对话都会收到检索规则与全局摘要，可能包含个人偏好及其他项目信息。"/>
+   </StackPanel>
+  </Border>
+  <Border Grid.Row="2" CornerRadius="12" Background="White" Padding="20,14">
    <DockPanel>
     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
      <Button Name="Refresh" DockPanel.Dock="Right" Padding="12,5" Content="刷新列表"/>
-     <TextBlock Text="共享项目" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+     <TextBlock Text="Antigravity → Codex   ·   选填" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
     </DockPanel>
-    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" Text="按工作区路径匹配桌面端和 CLI。仅显示有日志的单目录项目，未勾选的项目不提交。" Foreground="#536B80" FontSize="13"/>
+    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" Text="只勾选要提交给 Codex 的项目。留空也能使用上方的全局记忆。" Foreground="#536B80" FontSize="13"/>
     <TextBlock DockPanel.Dock="Bottom" Name="Count" FontSize="13" Margin="0,10,0,0" Foreground="#157568"/>
     <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Name="Rows"/></ScrollViewer>
    </DockPanel>
   </Border>
-  <Border Grid.Row="2" CornerRadius="12" Background="White" Margin="0,12,0,12" Padding="20,14">
+  <Border Grid.Row="3" CornerRadius="12" Background="White" Margin="0,12,0,12" Padding="20,14">
    <StackPanel>
-    <TextBlock FontSize="17" FontWeight="SemiBold" Text="长期记忆" Margin="0,0,0,10"/>
+    <TextBlock FontSize="17" FontWeight="SemiBold" Text="提交设置" Margin="0,0,0,10"/>
     <CheckBox Name="History" Content="本次一并提交所选项目的过往消息（默认从首次启用时开始）"/>
     <CheckBox Name="Schedule" Margin="0,10" Content="每 30 分钟同步一次，仅登录时运行"/>
-    <CheckBox Name="Reverse" Content="在所选项目的 Antigravity 新会话中注入 Codex 全局记忆摘要"/>
-    <TextBlock TextWrapping="Wrap" FontSize="13" Foreground="#80572E" Margin="0,8,0,0" Text="摘要可能包含其他项目及个人偏好。开启后会进入 Antigravity 模型上下文，并可按索引回查原文。"/>
    </StackPanel>
   </Border>
-  <StackPanel Grid.Row="3">
+  <StackPanel Grid.Row="4">
    <TextBlock Name="Report" TextWrapping="Wrap" Foreground="#496379" Margin="0,0,0,12" FontSize="13"/>
    <DockPanel>
     <Button Name="Apply" Content="保存并同步" DockPanel.Dock="Right" Background="#126D65" Foreground="White"/>
