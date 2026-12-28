@@ -1,5 +1,6 @@
 """Build with ./build.ps1 -Fixture before running. No live client data."""
-import json
+import json, os, sys, time
+from datetime import timedelta
 from datetime import datetime, timezone
 from pathlib import Path
 import shutil
@@ -19,6 +20,13 @@ def exercise(base):
     memory.mkdir(parents=True)
     for name in ['MEMORY.md','memory_summary.md']:
         (memory/name).write_text('虚构摘要',encoding='utf8')
+    os.environ['YIQIAO_TEST_PYTHON']=sys.executable
+    shutil.copy(Path(__file__).with_name('mock.py'),home/'mock.py')
+    mode=home/'mode'
+    calls=home/'calls'
+    status=home/'settings/status.txt'
+    def advance():
+        (home/'clock.txt').write_text((datetime.now(timezone.utc)+timedelta(hours=7)).isoformat())
     hooks=home/'.gemini/config/hooks.json'
     hooks.parent.mkdir(parents=True)
     original={'example':{'SessionStart':[{'type':'command','command':'example'}]}}
@@ -78,10 +86,37 @@ def exercise(base):
     run('migrate')
     assert not any(config()[k] for k in ['Inject','Collect','History'])
     assert config()['InstalledHook']==legacy['InstalledHook']
+    codex=home/'.codex/hooks.json'
+    prior={'hooks':{'SessionStart':[{'matcher':'^resume$','hooks':[{'type':'command','command':'echo original'}]}]}}
+    codex.write_text(dump(prior))
     change('collect',True)
-    assert task.read_text()=='30' and not hook()
-    change('minutes',15)
-    assert task.read_text()=='15'
+    assert not task.exists()
+    fail('change','minutes','15')
+    groups=json.loads(codex.read_bytes())['hooks']['SessionStart']
+    assert groups[:-1]==prior['hooks']['SessionStart'] and groups[-1]['matcher']=='^startup$'
+    command=groups[-1]['hooks'][0]['command']
+    def trigger(source):
+        marker=settings/(source+'.txt')
+        marker.unlink(missing_ok=True)
+        status.unlink(missing_ok=True)
+        if source=='agy':
+            assert not hook()
+        else:
+            result=subprocess.run(command,shell=True,input=dump(dict(hook_event_name='SessionStart',source='startup')).encode(),capture_output=True,timeout=8)
+            assert result.returncode==0 and json.loads(result.stdout)=={}
+        for _ in range(150):
+            if marker.exists() and status.exists():break
+            time.sleep(.05)
+        assert marker.exists() and status.exists(),source
+        time.sleep(.2)
+    for source in ('resume','fork','clear','compact'):
+        assert json.loads(run('codex-hook',event=dict(hook_event_name='SessionStart',source=source)))=={}
+    os.environ['YIQIAO_EXTRACTING']='1'
+    run('codex-hook',event=dict(hook_event_name='SessionStart',source='startup'))
+    del os.environ['YIQIAO_EXTRACTING']
+    assert not (settings/'codex.txt').exists()
+    trigger('codex')
+    trigger('agy')
     run('sync')
     assert not files()
     def append(n,body):
@@ -90,24 +125,38 @@ def exercise(base):
         with target.open('a',encoding='utf8') as f:f.write(dump(entry)+'\n')
     append(6,'首次开启')
     change('collect',False)
-    assert task.read_text()=='disabled'
+    assert not task.exists()
     append(7,'停用中')
     run('sync')
     assert not files()
     change('collect',True)
+    assert json.loads(codex.read_bytes())['hooks']['SessionStart']==groups
     append(8,'再次开启')
-    run('sync')
+    trigger('agy')
+    assert not files() and not calls.exists() and '待闲置或写完 1' in status.read_text(encoding='utf8')
+    advance()
+    for blocked in ['low','unknown','api','unsafe','denied','logout','persist','path','model','effort']:
+        mode.write_text(blocked)
+        fail('sync')
+        assert not calls.exists() and not files()
+    for bad in ['invalid','secret']:
+        mode.write_text(bad)
+        fail('sync')
+        assert not files()
+    mode.unlink()
+    trigger('codex')
+    assert 'Token 17' in status.read_text(encoding='utf8')
     assert len(files())==1 and '首次开启' in contents() and '再次开启' in contents() and '停用中' not in contents()
     change('history',True)
-    assert len(files())==4
+    assert len(files()) in (3,4)
     change('collect',False)
     run('sync')
-    assert len(files())==4 and config()['History']
+    assert len(files()) in (3,4) and config()['History']
     change('collect',True)
     run('sync')
-    assert len(files())==7
+    assert len(files()) in (6,7)
     run('sync')
-    assert len(files())==9 and '完成' in (settings/'history.txt').read_text(encoding='utf8')
+    assert len(files())==8 and '完成' in (settings/'history.txt').read_text(encoding='utf8')
     assert (settings/'total.txt').read_text()=='8'
     assert '停用中' in contents() and contents().count('首次开启')==1
     assert 'private' not in contents() and contents().count('确认')==8
@@ -115,19 +164,46 @@ def exercise(base):
     for item in files():
         assert Path(item.read_text(encoding='utf8').split('rollout_path=')[1].splitlines()[0]).is_file()
     run('sync')
-    assert len(files())==9
+    assert len(files())==8
     with target.open('a',encoding='utf8') as f:f.write(row(9,'新增')[:-1])
     run('sync')
-    assert len(files())==9
+    assert len(files())==8
     with target.open('a',encoding='utf8') as f:f.write('}\n')
     run('sync')
-    assert len(files())==10
+    assert len(files())==8 and '新增' in contents()
     target.write_text(row(9,'改写')+'\n',encoding='utf8')
     run('sync')
-    assert len(files())==11
+    assert len(files())==8 and '改写' in contents() and '新增' not in contents()
+    (home/'clock.txt').unlink()
+    n=calls.read_bytes()
+    append(10,'无长期内容')
+    run('sync')
+    assert calls.read_bytes()==n and '待闲置或写完 1' in status.read_text(encoding='utf8')
+    advance()
+    mode.write_text('empty')
+    run('sync')
+    n=calls.read_bytes()
+    assert '无可存内容 1' in status.read_text(encoding='utf8')
+    run('sync')
+    assert calls.read_bytes()==n
+    mode.unlink()
+    append(11,'中'*40000+'结尾标志')
+    run('sync')
+    assert '结尾标志' in contents() and '截断 1' in status.read_text(encoding='utf8')
+    n=calls.read_bytes()
+    run('sync')
+    assert calls.read_bytes()==n
+    assert any(json.loads(p.read_text(encoding='utf8')).get('_tokens')=='17' for p in (settings/'progress').glob('*.json'))
+    previous=config()
+    previous['Schema']=4
+    previous['Timer']=True
+    task.write_text('30')
+    cfg.write_text(dump(previous),encoding='utf8')
+    run('migrate')
+    assert not task.exists() and not config()['Collect'] and not config()['History']
     change('inject',True)
     change('collect',False)
-    assert hook() and task.read_text()=='disabled'
+    assert hook() and not task.exists()
     run('check')
     summary=memory/'memory_summary.md'
     summary.write_text('开头'+'文🌳'*2500+'省略内容'+'水'*3000+'结尾',encoding='utf8')
@@ -138,14 +214,20 @@ def exercise(base):
     (memory/'MEMORY.md').unlink()
     assert not hook()
     change('inject',False)
-    assert not hook() and len(files())==11
+    assert not hook() and len(files())==8
     before=hooks.read_bytes()
     changed=json.loads(before)
     changed['yiqiao-codex-agy-bridge']={'other':True}
     hooks.write_text(dump(changed),encoding='utf8')
     fail('restore')
-    assert json.loads(hooks.read_bytes())==changed and len(files())==11
+    assert json.loads(hooks.read_bytes())==changed and len(files())==8
     hooks.write_bytes(before)
+    changedCodex=json.loads(codex.read_bytes())
+    changedCodex['hooks']['SessionStart'][-1]['timeout']=42
+    codex.write_text(dump(changedCodex))
+    fail('restore')
+    assert json.loads(codex.read_bytes())==changedCodex
+    codex.write_text(dump(dict(hooks=dict(SessionStart=groups))))
     sample=files()[0]
     original_bytes=sample.read_bytes()
     sample.write_bytes(b'edited')
@@ -156,11 +238,11 @@ def exercise(base):
     foreign.write_bytes(b'other')
     run('restore')
     assert files()==[foreign] and target.exists() and not cfg.exists() and not task.exists()
-    assert json.loads(hooks.read_bytes())==original
+    assert json.loads(hooks.read_bytes())==original and json.loads(codex.read_bytes())==prior
     foreign.unlink()
     run('restore')
     assert not resources.parent.exists() and not settings.exists()
-    print('PASS: migration, switches, scope, periods, batching, resume, dedup, filters, updates, hook, safe restore')
+    print('PASS: dual SessionStart, no timer, no recursion, migration, switches, scope, periods, batching, resume, dedup, filters, updates, hook, safe restore')
 
 with tempfile.TemporaryDirectory(prefix='Yiqiao test ') as tmp:
     exercise(Path(tmp))

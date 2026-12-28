@@ -21,24 +21,37 @@ partial class Bridge {
         Func<string,Button> button=name=>(Button)window.FindName(name);
         Func<string,TextBlock> label=name=>(TextBlock)window.FindName(name);
         Func<string,CheckBox> toggle=name=>(CheckBox)window.FindName(name);
-        var schedule=(ComboBox)window.FindName("Schedule");
-        schedule.ItemsSource=Intervals.Select(n=>n+" 分钟").ToArray();
-        bool loading=false,busy=false;
+        bool busy=false;
         Action reload=()=>{
-            loading=true;
-            try {
+
                 var opt=Load();
                 toggle("Inject").IsChecked=opt.Inject;
                 toggle("Collect").IsChecked=opt.Collect;
                 toggle("History").IsChecked=opt.History;
-                schedule.SelectedIndex=Array.IndexOf(Intervals,opt.Minutes);
-                schedule.IsEnabled=toggle("History").IsEnabled=button("Now").IsEnabled=opt.Collect;
-                label("Output").Text="上次 Hook 输出   "+Note(Path.Combine(Data,"hook.txt"),"暂无")+"   ·   无法确认模型是否读取";
-                label("Progress").Text="历史导入   "+(!opt.History?"关闭":opt.Collect?"开启":"已暂停")+"    "+Note(HistoryStatus,"");
-                label("Report").Text="上次同步   "+Note(Status,"暂无");
-                label("Total").Text="累计提交   "+(File.Exists(Total)?Note(Total,"")+" 个会话":"暂无统计");
-                label("Updates").Text="摘要更新   "+Updated("memory_summary.md")+"       索引更新   "+Updated("MEMORY.md");
-            } finally {loading=false;}
+                toggle("History").IsEnabled=button("Now").IsEnabled=opt.Collect;
+                label("Output").Text="上次注入输出    "+Note(Path.Combine(Data,"hook.txt"),"暂无")+"    ·    无法确认模型是否读取";
+                label("Progress").Visibility=opt.History?Visibility.Visible:Visibility.Collapsed;
+                label("Progress").Text=(opt.Collect?"历史导入    ":"历史导入已暂停    ")+Note(HistoryStatus,"等待检查");
+                string codex=Note(Path.Combine(Data,"codex.txt"),"暂无");
+                label("Trust").Visibility=opt.Collect&&codex=="暂无"?Visibility.Visible:Visibility.Collapsed;
+                label("Triggers").Text=opt.Collect?"最近触发     Codex   "+codex+"         Antigravity   "+Note(Path.Combine(Data,"agy.txt"),"暂无"):
+                    "采集已关闭，两端新对话均不会触发检查。";
+                try {CliPath();label("Cli").Text="已检测到 Codex CLI";}
+                catch {label("Cli").Text="未找到 Codex CLI";}
+                var stats=Read<System.Collections.Generic.Dictionary<string,object>>(Stats);
+                Func<string,string> stat=k=>stats.ContainsKey(k)?Val(stats,k):"—";
+                label("Last").Text="上次检查    "+stat("time");
+                label("Waiting").Text=stat("waiting");
+                label("Pending").Text=stat("pending");
+                label("Sent").Text=stat("sent");
+                label("Total").Text=Note(Total,"—");
+                label("Report").Text=stats.Count==0?Note(Status,"尚无检查记录"):
+                    (Val(stats,"note")==""?"":"暂停 · "+Val(stats,"note")+"    ")+
+                    "Token  "+stat("tokens")+(Flag(stats,"unknown",true)?"（部分未知）":"")+
+                    "     未提取内容 "+stat("empty")+"     截断 "+stat("clipped")+"     敏感跳过 "+stat("blocked")+
+                    "     缺少日志 "+stat("missing")+"     失败 "+stat("errors");
+                label("Report").ToolTip=Note(Status,"");
+                label("Updates").Text="摘要更新    "+Updated("memory_summary.md")+"      索引更新    "+Updated("MEMORY.md")+"      是否收录由 Codex 决定。";
         };
         window.Closing+=(sender,e)=>{if(busy)e.Cancel=true;};
         Action<Func<int>> run=async operation=>{
@@ -46,7 +59,7 @@ partial class Bridge {
             try {
                 int code=await Task.Run(()=>Locked(operation));
                 reload();
-                label("Notice").Text=code==0?"":"部分会话失败，下次同步将重试。";
+                label("Notice").Text=code==0?"":"本轮未全部完成，请查看检查结果。";
             } catch(Exception e){
                 try{reload();}catch{}
                 label("Notice").Text="操作失败 · "+e.Message;
@@ -60,15 +73,10 @@ partial class Bridge {
                 run(()=>Change(field,value));
             };
         }
-        schedule.SelectionChanged+=(s,e)=>{
-            if(loading||schedule.SelectedIndex<0)return;
-            int minutes=Intervals[schedule.SelectedIndex];
-            run(()=>Change("minutes",minutes));
-        };
         button("Refresh").Click+=(s,e)=>run(()=>0);
         button("Now").Click+=(s,e)=>run(Sync);
         button("Remove").Click+=(s,e)=>{
-            if(MessageBox.Show(window,"关闭两个方向并移除忆桥的 Hook、计划任务、扩展资料、设置和进度。再次导入可能重复提交。\n\n保留程序、其他配置、两端原始对话和已经整合的记忆。此操作无法撤回。","恢复原始配置",MessageBoxButton.OKCancel,MessageBoxImage.Warning,MessageBoxResult.Cancel)==MessageBoxResult.OK)
+            if(MessageBox.Show(window,"关闭两个方向并移除忆桥的双端 Hook、扩展资料、设置和进度。再次导入可能重复提交。\n\n保留程序、其他配置、两端原始对话和已经整合的记忆。此操作无法撤回。","恢复原始配置",MessageBoxButton.OKCancel,MessageBoxImage.Warning,MessageBoxResult.Cancel)==MessageBoxResult.OK)
                 run(Restore);
         };
         reload();

@@ -1,5 +1,5 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
- Title="忆桥   ·   Codex AGY Bridge" Width="790" Height="740" MinHeight="660" MinWidth="735"
+ Title="忆桥   ·   Codex AGY Bridge" Width="790" Height="805" MinHeight="660" MinWidth="735"
  MaxHeight="{Binding Source={x:Static SystemParameters.WorkArea},Path=Height}" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  WindowStartupLocation="CenterScreen" FontFamily="Microsoft YaHei UI" FontSize="14" Background="#F5F7FA" Foreground="#192D41">
  <Window.Resources>
@@ -32,44 +32,81 @@
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
-  <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="0,7,0,0"/><Setter Property="Foreground" Value="#435F72"/></Style>
+  <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="0"/><Setter Property="Foreground" Value="#435F72"/></Style>
  </Window.Resources>
  <ScrollViewer VerticalScrollBarVisibility="Auto">
- <StackPanel Margin="26,18">
-  <DockPanel Margin="0,0,0,16">
+ <StackPanel Name="Panel" Margin="26,18">
+  <DockPanel Margin="0,0,0,15">
    <Button Name="Refresh" DockPanel.Dock="Right" Content="刷新状态"/>
-   <TextBlock FontSize="24" FontWeight="Bold" Text="忆桥    /    v0.3.0" Margin="0" Foreground="#192D41"/>
+   <TextBlock FontSize="25" FontWeight="Bold" Text="忆桥" Foreground="#192D41" VerticalAlignment="Center"/>
+   <TextBlock Text="v0.4.1" Margin="12,5,0,0" VerticalAlignment="Center" Foreground="#60798C"/>
   </DockPanel>
   <Border Background="#E2F1EF" CornerRadius="12" Padding="20,16">
    <StackPanel>
     <CheckBox Name="Inject" Style="{StaticResource Switch}" Content="Codex → Antigravity    全局记忆注入"/>
-    <TextBlock Text="桌面端与 CLI 的所有新对话都会收到检索规则和全局摘要，可能包含其他项目及个人偏好。"/>
-    <TextBlock Name="Output" FontSize="13"/>
+    <TextBlock Margin="0,8,0,0" Text="桌面端和 CLI 的新对话会收到全局摘要与检索规则，可能包含其他项目及个人偏好。"/>
+    <TextBlock Name="Output" Margin="0,6,0,0" FontSize="13" Foreground="#32706C"/>
    </StackPanel>
   </Border>
   <Border CornerRadius="12" Background="White" Padding="20,16" Margin="0,12">
    <StackPanel>
-    <CheckBox Name="Collect" Style="{StaticResource Switch}" Content="Antigravity → Codex    对话采集与记忆整合"/>
-    <TextBlock Text="采集桌面端和 CLI 的普通对话及所有新旧项目（含多目录）。默认仅采集开启期间的消息。"/>
-    <CheckBox Name="History" Margin="0,14,0,0" Content="导入两端所有可访问的历史对话，包括停用期间的消息"/>
-    <TextBlock Name="Progress" Foreground="#126D65"/>
-    <DockPanel Margin="0,14,0,0">
-     <Button Name="Now" DockPanel.Dock="Right" Content="立即同步" Background="#126D65" Foreground="White"/>
-     <TextBlock Text="自动同步间隔" VerticalAlignment="Center" Margin="0,0,12,0"/>
-     <ComboBox Name="Schedule" Width="112" Height="32" VerticalContentAlignment="Center" HorizontalAlignment="Left"/>
+    <CheckBox Name="Collect" Style="{StaticResource Switch}" Content="Antigravity → Codex    对话采集与提炼"/>
+    <TextBlock Margin="0,8,0,13" Text="在任一端新建对话时，忆桥会在后台检查 Antigravity 桌面端和 CLI 的所有项目及普通对话。"/>
+    <Border Background="#F2F7F8" CornerRadius="8" Padding="16,13">
+     <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="32"/><ColumnDefinition Width="*"/><ColumnDefinition Width="32"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <StackPanel>
+       <TextBlock FontSize="13" Text="触发检查"/>
+       <TextBlock Margin="0,4,0,0" FontSize="16" FontWeight="SemiBold" Foreground="#126D65" Text="任一端新建对话"/>
+      </StackPanel>
+      <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="20" Foreground="#759799" Text="→"/>
+      <StackPanel Grid.Column="2" Margin="10,0,0,0">
+       <TextBlock FontSize="13" Text="单条对话提炼"/>
+       <TextBlock Margin="0,4,0,0" FontSize="16" FontWeight="SemiBold" Foreground="#126D65" Text="闲置满 6 小时后"/>
+      </StackPanel>
+      <TextBlock Grid.Column="3" VerticalAlignment="Center" FontSize="20" Foreground="#759799" Text="→"/>
+      <StackPanel Grid.Column="4" Margin="12,0,0,0">
+       <TextBlock FontSize="13" Text="长期记忆整合"/>
+       <TextBlock Margin="0,4,0,0" FontSize="16" FontWeight="SemiBold" Foreground="#126D65" Text="由 Codex 调度"/>
+      </StackPanel>
+     </Grid>
+    </Border>
+    <TextBlock FontSize="13" Margin="0,11,0,0" Text="默认仅处理开启期间的消息。GPT-6 Luna（Low）提炼会消耗订阅额度，剩余低于 25% 时暂停。"/>
+    <DockPanel Margin="0,12,0,0">
+     <Button Name="Now" DockPanel.Dock="Right" Content="立即检查" ToolTip="立即扫描并提炼已闲置满 6 小时的对话" Background="#126D65" Foreground="White"/>
+     <StackPanel VerticalAlignment="Center">
+      <CheckBox Name="History" Content="导入全部历史对话（含停用期间，可能消耗较多额度）"/>
+      <TextBlock Name="Progress" FontSize="13" Margin="0,4,0,0" Foreground="#126D65"/>
+     </StackPanel>
     </DockPanel>
-    <TextBlock FontSize="13" Text="登录 Windows 后由计划任务运行，可关闭窗口。暂停会保留进度，无法撤回已提交资料。"/>
+    <Border Background="#E8EEF2" Height="1" Margin="0,12,0,10"/>
+    <TextBlock FontSize="13" Name="Triggers"/>
+    <TextBlock Name="Trust" Margin="0,5,0,0" FontSize="13" Foreground="#945522" Text="首次启用后，请在 Codex CLI 输入 /hooks，核对并信任忆桥的 SessionStart 命令。"/>
    </StackPanel>
   </Border>
-  <Border Background="White" CornerRadius="12" Padding="20,14">
+  <Border CornerRadius="12" Background="White" Padding="20,15">
    <StackPanel>
-    <TextBlock Text="采集对话    →    提交资料    →    Codex 后台整合" FontWeight="SemiBold" Foreground="#126D65" Margin="0" FontSize="16"/>
-    <TextBlock Name="Report"/><TextBlock Name="Total"/><TextBlock Name="Updates"/>
-    <TextBlock FontSize="13" Text="整合受 Codex 调度和额度影响，提交后可能需要等待。文件更新时间无法证明每条对话都已收录。"/>
+    <DockPanel>
+     <TextBlock Name="Last" DockPanel.Dock="Right" FontSize="13" VerticalAlignment="Center"/>
+     <TextBlock Text="运行状态" FontWeight="SemiBold" Foreground="#183349" FontSize="16"/>
+     <Border HorizontalAlignment="Left" Background="#E2F1EF" CornerRadius="10" Margin="12,0,0,0" Padding="9,2"><TextBlock Name="Cli" FontSize="12" Foreground="#126D65"/></Border>
+    </DockPanel>
+    <UniformGrid Columns="4" Margin="0,15,0,14">
+     <StackPanel><TextBlock FontSize="13" Text="等待闲置或写完"/><TextBlock FontSize="21" Margin="0,2,0,0" FontWeight="SemiBold" Foreground="#183349" Name="Waiting"/></StackPanel>
+     <StackPanel><TextBlock FontSize="13" Text="待提炼"/><TextBlock FontSize="21" Margin="0,2,0,0" FontWeight="SemiBold" Foreground="#183349" Name="Pending"/></StackPanel>
+     <StackPanel><TextBlock FontSize="13" Text="本次提交"/><TextBlock FontSize="21" Margin="0,2,0,0" FontWeight="SemiBold" Foreground="#126D65" Name="Sent"/></StackPanel>
+     <StackPanel><TextBlock FontSize="13" Text="累计提交会话"/><TextBlock FontSize="21" Margin="0,2,0,0" FontWeight="SemiBold" Foreground="#183349" Name="Total"/></StackPanel>
+    </UniformGrid>
+    <Border Background="#E8EEF2" Height="1"/>
+    <TextBlock Name="Report" FontSize="13" Margin="0,9,0,0"/>
+    <TextBlock Name="Updates" FontSize="13" Margin="0,5,0,0"/>
    </StackPanel>
   </Border>
-  <TextBlock Name="Notice" Foreground="#984233"/>
-  <Button Name="Remove" Content="恢复原始配置" Foreground="#8A4D40" Background="Transparent" HorizontalAlignment="Left"/>
+  <TextBlock Name="Notice" Foreground="#984233" Margin="0,7,0,0"/>
+  <DockPanel>
+   <Button DockPanel.Dock="Right" Name="Remove" Content="恢复原始配置" Foreground="#8A4D40" Background="Transparent" Padding="6,6"/>
+   <TextBlock VerticalAlignment="Center" FontSize="13" Text="关闭窗口后新对话仍可触发检查。暂停保留进度，不撤回已提交资料。"/>
+  </DockPanel>
  </StackPanel>
  </ScrollViewer>
 </Window>

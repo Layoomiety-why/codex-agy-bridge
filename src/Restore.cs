@@ -33,12 +33,12 @@ partial class Bridge {
                 if(!Regex.IsMatch(Path.GetFileName(p),"^"+session+@"\.json$"))continue;
                 CheckPath(p);
                 var state=Read<Dictionary<string,string>>(p);
-                if(state.ContainsKey("_signature")&&state.All(x=>x.Key=="_signature"||
-                    Regex.IsMatch(x.Key,"^[0-9]+$")&&Regex.IsMatch(x.Value,"^[A-F0-9]{64}$")))owned.Add(p);
+                if(state.ContainsKey("_signature")&&state.All(x=>x.Key=="_signature"||x.Key=="_tokens"&&Regex.IsMatch(x.Value,@"^(-1|[0-9]+)$")||x.Key=="_sent"&&x.Value=="1"||
+                    (x.Key=="_project"||Regex.IsMatch(x.Key,"^[0-9]+$"))&&Regex.IsMatch(x.Value,"^[A-F0-9]{64}$")))owned.Add(p);
                 else throw new IOException("进度文件已更改，已保留 "+p);
             }
         }
-        bool ours=File.Exists(instructions)&&File.ReadAllText(instructions,Utf)==Instructions;
+        bool ours=OwnedInstructions(instructions);
         if(!ours&&Directory.Exists(Ext)&&Directory.GetFileSystemEntries(Ext).Length>0&&owned.Count>0)
             throw new IOException("扩展归属无法确认，已保留扩展和进度");
         if(ours) {
@@ -52,8 +52,8 @@ partial class Bridge {
                 owned.Add(p);
             }
         }
-        if(old.Timer)Timer(old,false,old.Minutes,true);
-        if(old.InstalledHook!=null)Hook(old,new Options());
+        RemoveLegacyTimer(old);
+        Uninstall(old);
         foreach(string p in owned)File.Delete(p);
         if(ours) {
             DropEmpty(resources);
@@ -63,7 +63,7 @@ partial class Bridge {
             }
         }
         DropEmpty(progress);
-        foreach(string p in new[]{Status,Total,HistoryStatus,Path.Combine(Data,"hook.txt"),Path.Combine(Data,"original-hooks.json"),Config})
+        foreach(string p in new[]{Status,Total,HistoryStatus,Stats,Path.Combine(Data,"agy.txt"),Path.Combine(Data,"codex.txt"),Path.Combine(Data,"hook.txt"),Path.Combine(Data,"original-hooks.json"),Config})
             File.Delete(p);
         DropEmpty(Data);
         return 0;

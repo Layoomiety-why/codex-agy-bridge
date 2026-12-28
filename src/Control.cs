@@ -8,7 +8,7 @@ using System.Globalization;
 using System.Collections.Generic;
 using System.Windows;
 using Map=System.Collections.Generic.Dictionary<string,object>;
-[assembly:System.Reflection.AssemblyVersion("0.3.0.0")]
+[assembly:System.Reflection.AssemblyVersion("0.4.1.0")]
 [assembly:System.Reflection.AssemblyProduct("忆桥")]
 partial class Bridge {
     const string Key="yiqiao-codex-agy-bridge";
@@ -32,10 +32,6 @@ partial class Bridge {
 5. 区分用户确认、建议和已执行结果。可能变化的事实先核实，引用历史时说明来源和时间。未命中不代表从未讨论。权限不足或原文失效时说明缺口，不扩大访问范围。不要修改记忆文件或复述无关私人信息。";
     }
     static string Inject() {
-        var opt=Load();
-        if(!opt.Inject)return "{}";
-        var input=Json.Deserialize<Map>(new StreamReader(Console.OpenStandardInput(),Utf).ReadToEnd());
-        if(input==null || (input.ContainsKey("hookEventName")&&Val(input,"hookEventName")!="SessionStart"))return "{}";
         var path=Path.Combine(Memory,"memory_summary.md");
         string summary=File.Exists(path)?Compact(File.ReadAllText(path,Utf)):"";
         if(summary.Length==0) {
@@ -47,7 +43,7 @@ partial class Bridge {
         return Json.Serialize(new {injectSteps=new[]{new {systemMessage=new {systemMessage=msg}}}});
     }
     static void Hook(Options old, Options next) {
-        if(!next.Inject && old.InstalledHook==null)return;
+        if(!next.Inject && !next.Collect && old.InstalledHook==null)return;
         string before=File.Exists(Hooks)?File.ReadAllText(Hooks,Utf):null;
         var config=before==null?new Map():Json.Deserialize<Map>(before);
         if(config==null)throw new IOException("无法解析原有 hooks.json");
@@ -56,23 +52,22 @@ partial class Bridge {
             if(Json.Serialize(current)!=old.InstalledHook)throw new IOException("同名 Hook 已被修改，未覆盖");
             config.Remove(Key);
         }
-        else if(!next.Inject)return;
-        if(next.Inject) {
+        else if(!next.Inject&&!next.Collect)return;
+        if(next.Inject||next.Collect) {
             var entry=new {SessionStart=new[]{new {type="command",command="\""+Exe+"\" hook"}}};
             next.InstalledHook=Json.Serialize(entry);
             config.Add(Key,entry);
         } else next.InstalledHook=null;
         if(before!=(File.Exists(Hooks)?File.ReadAllText(Hooks,Utf):null))throw new IOException("配置正被修改，请重试");
-        if(next.Inject&&old.InstalledHook==null&&before!=null&&!File.Exists(Path.Combine(Data,"original-hooks.json")))Save(Path.Combine(Data,"original-hooks.json"),before);
+        if((next.Inject||next.Collect)&&old.InstalledHook==null&&before!=null&&!File.Exists(Path.Combine(Data,"original-hooks.json")))Save(Path.Combine(Data,"original-hooks.json"),before);
         Save(Hooks,Json.Serialize(config));
     }
     const string TaskName="Yiqiao-Codex-Agy-Bridge";
-    static void Timer(Options old,bool want,int minutes,bool remove=false) {
+    static void RemoveLegacyTimer(Options old) {
+        if(!old.Timer)return;
 #if FIXTURE
         string task=Path.Combine(Data,"task.txt");
-        if(File.Exists(task)&&!old.Timer)throw new IOException("同名任务");
-        if(remove)File.Delete(task);
-        else if(want||File.Exists(task))Save(task,want?minutes.ToString():"disabled");
+        File.Delete(task);
 #else
         dynamic scheduler=Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service"));
         scheduler.Connect();
@@ -85,75 +80,50 @@ partial class Bridge {
             dynamic actions=existing.Definition.Actions;
             if(!old.Timer||actions.Count!=1||!String.Equals((string)actions[1].Path,Exe,StringComparison.OrdinalIgnoreCase)||
                 (string)actions[1].Arguments!="sync")throw new IOException("同名计划任务不属于当前安装，未修改");
-            if(remove)folder.DeleteTask(TaskName,0);
-            else if(!want)existing.Enabled=false;
-        }
-        if(want) {
-            dynamic def=scheduler.NewTask(0);
-            def.RegistrationInfo.Description="忆桥 · 同步 Antigravity 对话";
-            def.Settings.DisallowStartIfOnBatteries=false;
-            def.Settings.StopIfGoingOnBatteries=false;
-            def.Settings.ExecutionTimeLimit="PT20M";
-            def.Settings.MultipleInstances=2;
-            dynamic trigger=def.Triggers.Create(1);
-            trigger.StartBoundary=DateTime.Now.AddMinutes(minutes).ToString("yyyy-MM-ddTHH:mm:ss");
-            trigger.Repetition.Interval="PT"+minutes+"M";
-            dynamic action=def.Actions.Create(0);
-            action.Path=Exe;action.Arguments="sync";
-            folder.RegisterTaskDefinition(TaskName,def,existing==null?2:4,null,null,3,null);
+            folder.DeleteTask(TaskName,0);
         }
 #endif
     }
     static Options Load() {
         var opt=Read<Options>(Config);
-        if(opt.Schema==3)return opt;
-        if(opt.Schema!=0)throw new IOException("配置版本不兼容");
-        return new Options{Schema=3,InstalledHook=opt.InstalledHook,Timer=opt.Timer};
+        if(opt.Schema==5)return opt;
+        if(opt.Schema!=0&&opt.Schema!=3&&opt.Schema!=4)throw new IOException("配置版本不兼容");
+        opt.Schema=5;
+        opt.Inject=opt.Collect=opt.History=false;
+        if(opt.Periods.Count>0&&opt.Periods.Last().End==long.MaxValue)
+            opt.Periods.Last().End=DateTimeOffset.UtcNow.UtcTicks;
+        return opt;
     }
     static int Migrate() {
+        if(!File.Exists(Config))return 0;
         var old=Read<Options>(Config);
-        if(old.Schema==0&&File.Exists(Config)) {
-            var next=Load();
-            if(old.Timer)Timer(old,false,next.Minutes);
-            Save(Config,Json.Serialize(next));
-        }
+        if(old.Schema==5)return 0;
+        var next=Load();
+        RemoveLegacyTimer(old);
+        next.Timer=false;
+        Save(Config,Json.Serialize(next));
         return 0;
     }
-    static readonly int[] Intervals={5,15,30,60,120};
     static int Change(string field,int value) {
         Migrate();
         var old=Load();
         var next=Load();
         bool on=value!=0;
-        if(field=="inject") {
-            next.Inject=on;
-            if(on)Hook(old,next);
-            try {Save(Config,Json.Serialize(next));}
-            catch {if(on)Hook(next,old);throw;}
-            return 0;
-        }
-        if(field=="collect") {
+        if(field=="inject")next.Inject=on;
+        else if(field=="collect") {
             if(old.Collect==on)return 0;
             next.Collect=on;
-            if(on)next.Periods.Add(new Period{Start=DateTimeOffset.UtcNow.UtcTicks});
-            else next.Periods.Last().End=DateTimeOffset.UtcNow.UtcTicks;
-        } else if(!old.Collect)throw new IOException("请先开启采集");
-        else if(field=="history") {
+            if(on) {
+                ValidateExtension();
+                next.Periods.Add(new Period{Start=DateTimeOffset.UtcNow.UtcTicks});
+            } else next.Periods.Last().End=DateTimeOffset.UtcNow.UtcTicks;
+        } else if(field=="history"&&old.Collect) {
             next.History=on;
             Save(Config,Json.Serialize(next));
             return on?Sync():0;
-        } else if(field=="minutes"&&Intervals.Contains(value))next.Minutes=value;
-        else throw new ArgumentException();
-        if(!next.Collect) {
-            Save(Config,Json.Serialize(next));
-            Timer(old,false,next.Minutes);
-            return 0;
-        }
-        ValidateExtension();
-        Timer(old,true,next.Minutes);
-        next.Timer=true;
-        try {Save(Config,Json.Serialize(next));}
-        catch {Timer(next,old.Collect,old.Minutes,!old.Timer);throw;}
+        } else throw new IOException("操作无效，请先开启采集");
+        if(on)Install(old,next);
+        else Save(Config,Json.Serialize(next));
         return 0;
     }
     static int Locked(Func<int> operation) {
@@ -166,9 +136,9 @@ partial class Bridge {
     [STAThread]
     static int Main(string[] args) {
         string cmd=args.FirstOrDefault()??"";
-        if(cmd=="hook") {
+        if(cmd=="hook"||cmd=="codex-hook") {
             string result="{}";
-            try{result=Inject();}catch{}
+            try{result=SessionStart(cmd=="codex-hook");}catch{}
             using(var stream=Console.OpenStandardOutput()) {
                 byte[] data=Utf.GetBytes(result);
                 stream.Write(data,0,data.Length);
@@ -178,10 +148,13 @@ partial class Bridge {
         }
         try {
 #if FIXTURE
+            if(cmd=="locate"){Console.WriteLine(CliPath());return 0;}
             if(cmd=="change")return Locked(()=>Change(args[1],Int32.Parse(args[2])));
             if(cmd=="restore")return Locked(Restore);
 #endif
             if(cmd=="migrate")return Locked(Migrate);
+            if(cmd=="background"&&args.Length==2&&(args[1]=="codex"||args[1]=="agy"))
+                return Locked(()=>Background(args[1]));
             if(cmd=="sync")return Locked(Sync);
             if(cmd=="check") {
                 var view=CreateWindow();
