@@ -1,0 +1,24 @@
+# Local settings and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+# Private runtime data
+.codex/
+.gemini/
+runtime/
+logs/
+*.log
+*.jsonl
+*.jsonl.zst
+*.db
+*.db-*
+*.sqlite*
+# Local build output
+build/
+dist/
+.venv/
+__pycache__/
+Thumbs.db
