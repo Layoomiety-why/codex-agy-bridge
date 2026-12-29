@@ -1,63 +1,89 @@
-# 忆桥 · Codex AGY Bridge
+<div align="center">
 
-让 Codex 和 Google Antigravity 在新对话中接续同一段项目历史。
+# 忆桥 · Yiqiao
 
-如果你上午在 Codex 确定了实验方案，下午在 Antigravity 讨论了论文配色，等两段对话完成整合后，在任一端都可以直接问「我们上次定的实验方案和配色是什么？」需要核对原话时，AI 可以沿索引回到对应平台的原始对话。
+**让 Codex 和 Google Antigravity 在新对话里记得同一个项目。**
 
-## Windows 试用版 v0.5.0
+[![Windows x64](https://img.shields.io/badge/Windows-x64-176B87)](#快速开始)
+[![Release](https://img.shields.io/github/v/release/Layoomiety-why/codex-agy-bridge?label=Release&color=107368)](https://github.com/Layoomiety-why/codex-agy-bridge/releases/latest)
+[![License](https://img.shields.io/badge/License-Apache--2.0-425B76)](LICENSE)
 
-从 [GitHub Release](https://github.com/Layoomiety-why/codex-agy-bridge/releases/tag/v0.5.0) 下载单文件 `Yiqiao.exe`，在固定目录运行。开发构建使用 Windows x64、.NET Framework 4.8 和 PowerShell，运行 `./build.ps1` 生成单文件 `dist/Yiqiao.exe`。需要 Antigravity、已启用 v1 记忆的 Codex 和支持隔离临时任务的本机 Codex CLI。程序未签名。已发布的 [v0.3.0](https://github.com/Layoomiety-why/codex-agy-bridge/releases/tag/v0.3.0) 沿用旧的直接提交方式。
+[**下载 Windows 版**](https://github.com/Layoomiety-why/codex-agy-bridge/releases/latest/download/Yiqiao.exe)　·　[快速开始](#快速开始)　·　[数据与权限](docs/data.md)　·　[更新记录](https://github.com/Layoomiety-why/codex-agy-bridge/releases)
 
-**采集会消耗当前 ChatGPT 订阅额度。** 忆桥通过已登录的本机 CLI 使用 GPT-6 Luna（Low）在线提炼，不改变日常对话的模型设置，不另存登录凭据，不切换到付费 API。符合条件时忆桥会在后台发送一条简短的辅助消息，唤起 Codex 原生整合。辅助消息和整合也会消耗订阅额度。详见[单会话提炼与验证](docs/phase-one.md)。
+</div>
 
-**首次使用时，注入、采集、历史导入全部关闭。由 v0.4.1 或 v0.4.2 升级保留已有选择。** 两个方向独立，点击即生效，后续启动保留选择。
+上午在 Codex 里决定改用五折交叉验证，下午在 Antigravity 里敲定图表配色。等记忆整合后，在任一端新开对话就可以问：
 
-### 让所有 Antigravity 新对话使用 Codex 记忆
+> 上次为什么改成五折？图表最后选了哪套颜色？
 
-打开「Codex → Antigravity」即生效。此后，桌面端与 CLI 在新对话的 SessionStart 阶段接收两部分内容，普通对话、项目对话和多目录对话使用同一份。
+忆桥让两端共用 Codex 整理的长期记忆。摘要不够时，模型可以按索引找到相关对话，回查当时的原话。
 
-- **记忆使用规则**。摘要够用时直接回答。涉及过去的决定、偏好或原话且摘要不足时，项目对话优先按完整路径查索引，普通对话按主题、名称或时间查询。按需读取关联任务摘要和原始记录，不遍历全部历史。
-- **全局摘要**。来自 Codex 的 `memory_summary.md`。超过 10,000 个 UTF-8 字节时保留首尾各约 5,000 字节，按字符边界截断。摘要可包含其他项目和个人偏好。详细索引和对话原文不随启动消息整份注入。
+<p align="center">
+  <img src="docs/images/yiqiao.png" width="740" alt="忆桥 v0.5.0 控制面板，展示两个方向的开关、对话提炼进度和下一次整合的冷却时间">
+  <br>
+  <sub>v0.5.0 界面预览 · 使用虚构数据演示，首次启动时所有共享选项均关闭</sub>
+</p>
 
-不回填已有对话。上次输出仅记录 Hook 写出内容的时间，无法确认模型是否读取。
+## 快速开始
 
-### 将 Antigravity 对话交给 Codex
+1. **准备环境。** 在同一台 Windows x64 电脑上安装 Antigravity 和 Codex，使用 ChatGPT 账号登录 Codex CLI，确认已启用 v1 本地记忆。当前版本需要 .NET Framework 4.8，验证过的 CLI 版本为 `0.180.0-alpha.5.1`。
+2. **下载并运行。** 从 [GitHub Releases](https://github.com/Layoomiety-why/codex-agy-bridge/releases/latest) 下载未签名的 `Yiqiao.exe`，放在固定目录后打开。启动钩子会引用这个路径。
+3. **按需开启共享。** 两个方向可以独立使用。只希望 Antigravity 了解已有的 Codex 记忆时，打开第一项即可。
+4. **新建对话。** 在任一端新建对话后，可回到忆桥点击「刷新状态」查看最近触发时间。想主动检查一次，点击「立即检查」。关闭窗口后启动钩子仍然生效。
 
-开启「Antigravity → Codex」后，自动覆盖桌面端与 CLI 的普通、单目录、多目录和以后新建的项目对话。默认按消息时间仅处理开启期间的内容，重开后跳过停用期间的消息。没有项目排除列表。
+| 开关 | 开启后会发生什么 |
+| --- | --- |
+| **Codex → Antigravity** | Antigravity 桌面端和 CLI 的新对话接收全局摘要和检索规则。已有对话不回填。 |
+| **Antigravity → Codex** | 任一端新建对话时，检查采集开启期间的 Antigravity 消息，提炼后交给 Codex 整合。 |
+| **导入全部历史对话** | 额外处理可访问的历史消息，包括采集开启前及暂停期间的消息。首次导入可能消耗较多额度。 |
 
-- 在 Codex 或 Antigravity 新建对话时，忆桥在后台检查 Antigravity 消息。没有新对话就不自动检查，无须常驻或计划任务。点击「立即检查」可手动运行一轮。
-- **开启采集即授权信任本机忆桥的启动命令。** 忆桥通过 Codex CLI 核对用户级 `SessionStart`、匹配条件 `^startup$`、命令及哈希，自动写入并复核该项信任。无需手动操作。若命令不匹配、已禁用或复核失败，采集不会开启。单独开启注入不涉及 Codex Hook 授权。可通过「最近触发」确认两端是否实际启动过检查。
-- 默认闲置满 6 小时才进入提炼。每轮最多处理 4 个会话。更新后重新等待，未变更的内容跳过。CLI 登录无效、隔离未确认、额度不可用或任一可用窗口剩余低于 25% 时暂停，保留进度。立即检查同样遵循这些条件。
-- **两端均可唤起长期记忆整合。** 即使本轮没有新提炼结果，也会检查此前提交的素材。从上次成功整合结束算起，未满 6 小时不创建辅助对话。到点不会自动启动，等任一端下次新建对话或点击「立即检查」再判断。整合进行中、等待重试或状态不明时跳过。
-- 唤起时可能短暂出现一条普通 Codex 辅助对话。忆桥核对会话 ID、唯一标记和轮次后用官方接口删除。异常中断后下次检查会尝试清理，无法确认归属时保留并报告。只处理忆桥自己的辅助对话。需要支持 thread/read 和 thread/delete 的本机 CLI。
-- 可单独开启历史提炼。立即处理首批，范围包括停用期间的消息，可能消耗较多额度。已扫描的日志持续增量更新。关闭历史后仅继续采集开启期间的消息。关闭主开关会暂停并保留历史选择，重新打开时若历史仍选中，将继续补采。
-- 「刷新状态」查看可访问会话进度、最近同步、累计提交会话数、摘要与索引文件修改时间。仅处理两端会话目录中有可读日志的顶层对话。历史完成指可用资料已处理，不代表长期记忆已收录，缺失日志和未写完的末行留待后续同步。Codex 受调度与额度影响，不保证逐条收录，无法预测整合时间。
+> [!IMPORTANT]
+> **共享范围覆盖所有项目。** 全局摘要可能包含其他项目和个人偏好。提炼会把清洗后的消息及路径发送给在线模型，敏感信息可能漏检。提炼、辅助消息和原生整合都会消耗订阅额度。开启采集还会注册并信任本机忆桥的 Codex 启动命令。请先了解[数据与权限](docs/data.md)。
 
-## 数据与停用
+## 记忆什么时候更新？
 
-- 程序只读 Antigravity 两端的会话目录和对应日志，保留用户消息、模型回复及来源位置，跳过工具事件、注入块和部分疑似凭据。过滤可能漏检。原始日志仍由各客户端保管。
-- 提炼结果及原文路径写入 `~/.codex/memories/extensions/antigravity/`，支持通过 `CODEX_HOME` 指定 Codex 目录。Codex 决定是否收录，忆桥不直接改写摘要、索引或任务表。仅支持沿已有索引核对原话。
-- 开启注入或采集后，程序在 `~/.gemini/config/hooks.json` 合并一个 SessionStart 处理器。缺少摘要时只提供索引检索规则。摘要和索引均不可用或已暂停时返回空结果。既有 Antigravity Hook 配置首次修改前备份到 `%LOCALAPPDATA%\Yiqiao`。该目录同时保存设置、进度和状态。
-- 关闭注入后保留 Hook，返回空结果。开启采集时还会在 `$CODEX_HOME/hooks.json` 合并一个启动处理器。关闭采集后两个处理器均停止触发检查，保留扩展与进度。暂停无法撤回已提交的资料。
-- 「恢复原始配置」确认后移除忆桥的 双端 Hook、由忆桥新增且未修改的信任记录、可确认归属的扩展资料、设置和进度。保留其他配置、原始会话、程序和已经整合的记忆。遇到归属冲突会保留相关文件。清除进度后重新导入可能重复提交。卸载前先恢复，再删除 EXE 和快捷方式。
-- 版本边界和测试结果见 [试用验证记录](docs/phase-one.md)。
+| 环节 | 何时执行 |
+| --- | --- |
+| **检查** | 在任一端新建对话，或点击「立即检查」。无需常驻进程或计划任务。 |
+| **提炼** | 单条对话闲置满 6 小时后，每轮最多处理 4 条。消息更新后重新计时。 |
+| **整合** | 有待整合素材，且距上次成功整合结束已满 6 小时，忆桥才会尝试唤起 Codex。 |
 
-## 先读哪一份
+两个计时互相独立。比如上午 10 点整合完成，下午 2 点又提炼出新素材，忆桥会保留素材，**16 点前不会为此创建辅助对话**。16 点后，等任一端下次触发再判断。只使用 Antigravity 也能触发这次检查。
 
-- [产品需求与验收标准](docs/requirements.md) 说明用户体验、首版范围、交付条件和暂不支持的功能。
-- [工作原理与可行性验证](docs/design-and-validation.md) 用两段对话说明记忆如何汇合、如何找回原话，以及哪些环节已经实测。
+<details>
+<summary><strong>为什么已经提交了素材，新对话还没想起来？</strong></summary>
 
-## 工作方式
+提交、整合和收录是不同的步骤。Codex 会筛选值得长期保留的内容。面板可以显示检查结果、摘要和索引更新时间，无法确认某条内容一定被收录或被模型读取。当前只支持沿已有索引回查原文。
 
-| 环节 | 谁负责 | 结果 |
-| --- | --- | --- |
-| 收集 | 忆桥 | 读取范围内的 Antigravity 对话，过滤噪声并按会话去重 |
-| 提炼 | 本机 Codex CLI 临时任务 | 用官方 v1 模板生成单会话记忆和摘要 |
-| 生成 | Codex | 结合自身会话和外部资料，提炼共享记忆摘要与详细索引 |
-| 使用 | Codex 原生机制、Antigravity 启动钩子 | 新对话先获得摘要，信息不足时按需查索引和原文 |
+忆桥通过已登录的本机 CLI 使用 GPT-6 Luna（Low）提炼。额度未知或可用窗口剩余不足 25% 时暂停。符合条件时，忆桥会通过一条简短的辅助消息唤起原生整合，完成后核验并删除辅助对话。详见[提炼与整合机制](docs/phase-one.md)。
 
-两个客户端都可以使用记忆，长期记忆的生成依赖 Codex。同步完成后可能仍需等待 Codex 后台整合。原始对话留在各自软件中。
+</details>
 
-## 使用边界
+<details>
+<summary><strong>怎么暂停、升级或卸载？</strong></summary>
 
-清洗和去重在本机执行，提炼会把清洗后的对话及路径发送给在线模型。共享的内容会进入相应 AI 的模型上下文，受该服务的数据处理方式和额度限制。请在愿意全局共享相应方向的内容时开启。
+关掉对应开关即可暂停，已提交的资料和进度会保留。升级时关闭旧版，在原路径替换 EXE。卸载前先点击「恢复原始配置」，确认移除忆桥的钩子、设置和可确认归属的扩展资料，再删除程序。原始对话和已整合的记忆会保留。详见[数据与卸载说明](docs/data.md)。
+
+</details>
+
+## 开发与验证
+
+在 Windows x64 上使用 PowerShell 和 .NET Framework 4.8 构建。运行测试还需要 Python 3，本地回环测试需要已安装 Codex CLI。
+
+```powershell
+./build.ps1
+./build.ps1 -Fixture
+python -X utf8 tests/smoke.py
+python -X utf8 tests/consolidation.py
+python -X utf8 tests/cli_loopback.py
+```
+
+发布程序生成在 `dist/Yiqiao.exe`。测试使用虚构数据与隔离目录。提交问题时，请隐去对话正文、账号标识、个人路径和登录信息。
+
+[工作原理与实验](docs/design-and-validation.md) · [产品需求与验收](docs/requirements.md) · [提炼与整合测试](docs/phase-one.md)
+
+## 许可证
+
+忆桥采用 [Apache License 2.0](LICENSE)。内置的记忆提炼模板源自 [OpenAI Codex](https://github.com/openai/codex/tree/cfbdbdcc4a6308425c91e70d30fca332f1bdd530/codex-rs/memories/write/templates/memories)，保留[上游许可证](src/upstream/LICENSE)和[声明](src/upstream/NOTICE)。
+
+本项目由社区独立开发，与 OpenAI、Google 无官方隶属关系。
