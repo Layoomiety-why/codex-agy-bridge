@@ -29,9 +29,11 @@ def run():
         log.write_text(json.dumps(dict(step_index=1,created_at='2026-01-01T00:00:00Z',
             type='USER_INPUT',source='USER_EXPLICIT',content='Synthetic input',status='DONE'))+'\n')
         env=dict(os.environ,YIQIAO_TEST_PYTHON=sys.executable)
-        subprocess.run([exe,'change','collect','1'],check=True,env=env)
+        assert not (cli/'hooks.json').exists()
+        subprocess.run([exe,'change','collect','1'],check=True,env=env,timeout=60)
+        assert "'trusted'" in (home/'hook_check').read_text()
         p=subprocess.run([exe,'change','history','1'],env=env,timeout=45)
-        if (home/'hook_check').exists():print((home/'hook_check').read_text())
+        assert "'trusted'" in (home/'hook_check').read_text()
         if not p.returncode:assert 'Token 30' in (home/'settings/status.txt').read_text(encoding='utf8')
         if (home/'issues').exists():print((home/'issues').read_text())
         assert not p.returncode and (home/'received').exists()
@@ -43,7 +45,10 @@ def run():
             con=sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)
             assert con.execute('select count(*) from threads').fetchone()[0]==0
             con.close()
-        print('PASS: installed CLI, gpt-6-luna/low, isolated prompt, no tools, schema, ephemeral storage, loopback response')
+        subprocess.run([exe,'restore'],check=True,env=env)
+        assert 'trusted_hash' not in (cli/'config.toml').read_text(encoding='utf8')
+        assert not (cli/'hooks.json').exists()
+        print('PASS: automatic trust and removal, installed CLI, gpt-6-luna/low, isolated prompt, no tools, schema, ephemeral storage, loopback response')
 
 def adapter():
     home=Path(__file__).parent
@@ -78,7 +83,7 @@ def adapter():
     env={k:v for k,v in os.environ.items() if k.lower() in 'systemroot windir systemdrive path pathext comspec number_of_processors processor_architecture programfiles programfiles(x86) programw6432'.split()}
     env.update(CODEX_HOME=str(cli),CODEX_SQLITE_HOME=str(cli),HOME=str(home),USERPROFILE=str(home),
                LOCALAPPDATA=str(home),APPDATA=str(home),TEMP=str(home.parent/'tmp'),TMP=str(home.parent/'tmp'))
-    (cli/'config.toml').write_text(f'''model_provider="localtest"
+    if not (cli/'config.toml').exists():(cli/'config.toml').write_text(f'''model_provider="localtest"
 model="gpt-5.4"
 model_reasoning_effort="high"
 sqlite_home="{cli.as_posix()}"
@@ -91,7 +96,7 @@ stream_max_retries=0
 base_url="http://127.0.0.1:{srv.server_port}/v1"
 wire_api="responses"
 ''',encoding='utf8')
-    p=subprocess.Popen([shutil.which('codex.exe'),'app-server','-c','features.memories=false'],env=env,cwd=home,stdin=-1,stdout=-1,stderr=-3)
+    p=subprocess.Popen([shutil.which('codex.exe'),'app-server','-c','features.memories=false','-c',f'model_providers.localtest.base_url="http://127.0.0.1:{srv.server_port}/v1"'],env=env,cwd=home,stdin=-1,stdout=-1,stderr=-3)
     def send(obj):
         print(json.dumps(obj),flush=True)
     try:
@@ -113,7 +118,7 @@ wire_api="responses"
                     if response.get('id')!=901:continue
                     entry=response['result']['data'][0]
                     (home/'hook_check').write_text(str([(x['eventName'],x.get('matcher'),x['trustStatus']) for x in entry['hooks']]))
-                    assert not entry['errors'] and any(x['eventName']=='sessionStart' and x['matcher']=='^startup$' and x['trustStatus']=='untrusted' for x in entry['hooks'])
+                    assert not entry['errors'] and any(x['eventName']=='sessionStart' and x['matcher']=='^startup$' and x['trustStatus'] in ('trusted','untrusted') for x in entry['hooks'])
                     break
                 continue
             for raw in p.stdout:

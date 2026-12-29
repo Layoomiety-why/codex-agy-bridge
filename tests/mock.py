@@ -14,6 +14,19 @@ for line in sys.stdin.buffer:
     a=msg['params']
     if m=='initialized':continue
     if m=='initialize':r=dict(codexHome=str(home/'.codex'))
+    elif m=='hooks/list':
+        hookfile=home/'.codex/hooks.json'
+        groups=json.loads(hookfile.read_bytes())['hooks']['SessionStart']
+        i,group=next((i,g) for i,g in enumerate(groups) if ' codex-hook' in g['hooks'][0]['command'])
+        conf=home/'.codex/config.toml'
+        trusted=conf.exists() and '# Yiqiao SessionStart' in conf.read_text()
+        entry=dict(key=str(hookfile)+f':session_start:{i}:0',sourcePath=str(hookfile),source='user',
+            currentHash='sha256:'+'1'*64,matcher=group['matcher'],eventName='sessionStart',
+            handlerType='command',timeoutSec=10,isManaged=False,enabled=mode!='disabled',
+            command=group['hooks'][0]['command'] if mode!='wrong' else 'other',
+            trustStatus='trusted' if trusted and mode!='reject' else 'untrusted')
+        entry['async']=False
+        r=dict(data=[dict(errors=[],hooks=[entry])])
     elif m=='config/read':r=dict(config={})
     elif m=='account/read':r=dict(account=None if mode=='logout' else dict(type='apiKey' if mode=='api' else 'chatgpt'))
     elif m=='account/rateLimits/read':

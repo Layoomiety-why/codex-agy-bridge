@@ -14,7 +14,8 @@ class Options {
     public int Schema;
     public bool Inject, Collect, History, Timer;
     public string InstalledHook,CodexHook;
-    public bool CreatedCodexHooks;
+    public bool CreatedCodexHooks,CreatedTrustConfig;
+    public string TrustKey,TrustHash;
     public List<Period> Periods=new List<Period>();
 }
 class Period {

@@ -72,8 +72,11 @@ def exercise(base):
     run('check')
     fail('enable-global')
     assert not hook() and not cfg.exists()
+    assert not (memory.parent/'hooks.json').exists() and not (memory.parent/'config.toml').exists()
     fail('change','history','1')
     change('inject',True)
+    assert not config()['Collect'] and not config()['History']
+    assert not (memory.parent/'hooks.json').exists() and not (memory.parent/'config.toml').exists()
     assert hook(other)==hook(work,other)==hook()==hook(work)
     message=hook()['injectSteps'][0]['systemMessage']['systemMessage']
     assert all(value in message for value in ('虚构摘要','MEMORY.md','rollout_path','普通对话'))
@@ -89,7 +92,18 @@ def exercise(base):
     codex=home/'.codex/hooks.json'
     prior={'hooks':{'SessionStart':[{'matcher':'^resume$','hooks':[{'type':'command','command':'echo original'}]}]}}
     codex.write_text(dump(prior))
+    toml=home/'.codex/config.toml'
+    original_toml=b'# existing settings\r\n[hooks.state.other]\r\nenabled = false\r\n'
+    toml.write_bytes(original_toml)
+    for issue in ('wrong','disabled','reject'):
+        mode.write_text(issue)
+        fail('change','collect','1')
+        assert not config()['Collect'] and toml.read_bytes()==original_toml
+        assert json.loads(codex.read_bytes())==prior
+    mode.unlink()
     change('collect',True)
+    assert toml.read_bytes().startswith(original_toml) and toml.read_bytes().count(b'trusted_hash')==1
+    assert not config()['History'] and not config()['Inject']
     assert not task.exists()
     fail('change','minutes','15')
     groups=json.loads(codex.read_bytes())['hooks']['SessionStart']
@@ -237,12 +251,13 @@ def exercise(base):
     foreign=resources/'other.md'
     foreign.write_bytes(b'other')
     run('restore')
+    assert toml.read_bytes()==original_toml
     assert files()==[foreign] and target.exists() and not cfg.exists() and not task.exists()
     assert json.loads(hooks.read_bytes())==original and json.loads(codex.read_bytes())==prior
     foreign.unlink()
     run('restore')
     assert not resources.parent.exists() and not settings.exists()
-    print('PASS: dual SessionStart, no timer, no recursion, migration, switches, scope, periods, batching, resume, dedup, filters, updates, hook, safe restore')
+    print('PASS: defaults off, scoped trust and rollback, dual SessionStart, no timer, no recursion, migration, switches, scope, periods, batching, resume, dedup, filters, updates, hook, safe restore')
 
 with tempfile.TemporaryDirectory(prefix='Yiqiao test ') as tmp:
     exercise(Path(tmp))

@@ -39,7 +39,7 @@
   <DockPanel Margin="0,0,0,15">
    <Button Name="Refresh" DockPanel.Dock="Right" Content="刷新状态"/>
    <TextBlock FontSize="25" FontWeight="Bold" Text="忆桥" Foreground="#192D41" VerticalAlignment="Center"/>
-   <TextBlock Text="v0.4.1" Margin="12,5,0,0" VerticalAlignment="Center" Foreground="#60798C"/>
+   <TextBlock Text="v0.4.2" Margin="12,5,0,0" VerticalAlignment="Center" Foreground="#60798C"/>
   </DockPanel>
   <Border Background="#E2F1EF" CornerRadius="12" Padding="20,16">
    <StackPanel>
@@ -81,7 +81,7 @@
     </DockPanel>
     <Border Background="#E8EEF2" Height="1" Margin="0,12,0,10"/>
     <TextBlock FontSize="13" Name="Triggers"/>
-    <TextBlock Name="Trust" Margin="0,5,0,0" FontSize="13" Foreground="#945522" Text="首次启用后，请在 Codex CLI 输入 /hooks，核对并信任忆桥的 SessionStart 命令。"/>
+    <TextBlock Name="Trust" Margin="0,5,0,0" FontSize="13" Foreground="#945522" Text="开启采集即同意在 Codex 中注册并信任本机忆桥的启动命令，仅用于新对话时检查更新。"/>
    </StackPanel>
   </Border>
   <Border CornerRadius="12" Background="White" Padding="20,15">

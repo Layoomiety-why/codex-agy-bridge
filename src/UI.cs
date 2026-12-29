@@ -33,7 +33,7 @@ partial class Bridge {
                 label("Progress").Visibility=opt.History?Visibility.Visible:Visibility.Collapsed;
                 label("Progress").Text=(opt.Collect?"历史导入    ":"历史导入已暂停    ")+Note(HistoryStatus,"等待检查");
                 string codex=Note(Path.Combine(Data,"codex.txt"),"暂无");
-                label("Trust").Visibility=opt.Collect&&codex=="暂无"?Visibility.Visible:Visibility.Collapsed;
+                label("Trust").Visibility=!opt.Collect?Visibility.Visible:Visibility.Collapsed;
                 label("Triggers").Text=opt.Collect?"最近触发     Codex   "+codex+"         Antigravity   "+Note(Path.Combine(Data,"agy.txt"),"暂无"):
                     "采集已关闭，两端新对话均不会触发检查。";
                 try {CliPath();label("Cli").Text="已检测到 Codex CLI";}
@@ -71,6 +71,7 @@ partial class Bridge {
                 string field=control.Name.ToLowerInvariant();
                 int value=control.IsChecked==true?1:0;
                 run(()=>Change(field,value));
+                if(field=="collect"&&value==1&&busy)label("Notice").Text="正在核对并信任忆桥启动命令…";
             };
         }
         button("Refresh").Click+=(s,e)=>run(()=>0);

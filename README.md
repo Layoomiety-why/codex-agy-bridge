@@ -4,13 +4,13 @@
 
 如果你上午在 Codex 确定了实验方案，下午在 Antigravity 讨论了论文配色，等两段对话完成整合后，在任一端都可以直接问「我们上次定的实验方案和配色是什么？」需要核对原话时，AI 可以沿索引回到对应平台的原始对话。
 
-## Windows 试用版 v0.4.1
+## Windows 试用版 v0.4.2
 
-从 [GitHub Release](https://github.com/Layoomiety-why/codex-agy-bridge/releases/tag/v0.4.1) 下载单文件 `Yiqiao.exe`，在固定目录运行。开发构建使用 Windows x64、.NET Framework 4.8 和 PowerShell，运行 `./build.ps1` 生成单文件 `dist/Yiqiao.exe`。需要 Antigravity、已启用 v1 记忆的 Codex 和支持隔离临时任务的本机 Codex CLI。程序未签名。已发布的 [v0.3.0](https://github.com/Layoomiety-why/codex-agy-bridge/releases/tag/v0.3.0) 沿用旧的直接提交方式。
+从 [GitHub Release](https://github.com/Layoomiety-why/codex-agy-bridge/releases/tag/v0.4.2) 下载单文件 `Yiqiao.exe`，在固定目录运行。开发构建使用 Windows x64、.NET Framework 4.8 和 PowerShell，运行 `./build.ps1` 生成单文件 `dist/Yiqiao.exe`。需要 Antigravity、已启用 v1 记忆的 Codex 和支持隔离临时任务的本机 Codex CLI。程序未签名。已发布的 [v0.3.0](https://github.com/Layoomiety-why/codex-agy-bridge/releases/tag/v0.3.0) 沿用旧的直接提交方式。
 
 **采集会消耗当前 ChatGPT 订阅额度。** 忆桥通过已登录的本机 CLI 使用 GPT-6 Luna（Low）在线提炼，不改变日常对话的模型设置，不另存登录凭据，不切换到付费 API。正式 Codex 负责后续整合。详见[单会话提炼与验证](docs/phase-one.md)。
 
-**首次使用和从旧版升级时，注入、采集、历史导入全部关闭。** 两个方向独立，点击即生效，后续启动保留选择。
+**首次使用时，注入、采集、历史导入全部关闭。由 v0.4.1 升级保留已有选择。** 两个方向独立，点击即生效，后续启动保留选择。
 
 ### 让所有 Antigravity 新对话使用 Codex 记忆
 
@@ -26,7 +26,7 @@
 开启「Antigravity → Codex」后，自动覆盖桌面端与 CLI 的普通、单目录、多目录和以后新建的项目对话。默认按消息时间仅处理开启期间的内容，重开后跳过停用期间的消息。没有项目排除列表。
 
 - 在 Codex 或 Antigravity 新建对话时，忆桥在后台检查 Antigravity 消息。没有新对话就不自动检查，无须常驻或计划任务。点击「立即检查」可手动运行一轮。
-- **首次开启采集后**，在 Codex CLI 输入 `/hooks`，核对用户级 `SessionStart`、匹配条件 `^startup$` 和本机忆桥程序路径，信任该命令。未信任时 Codex 会跳过它。可通过「最近触发」确认两端是否实际启动过检查。
+- **开启采集即授权信任本机忆桥的启动命令。** 忆桥通过 Codex CLI 核对用户级 `SessionStart`、匹配条件 `^startup$`、命令及哈希，自动写入并复核该项信任。无需手动操作。若命令不匹配、已禁用或复核失败，采集不会开启。单独开启注入不涉及 Codex Hook 授权。可通过「最近触发」确认两端是否实际启动过检查。
 - 默认闲置满 6 小时才进入提炼。每轮最多处理 4 个会话。更新后重新等待，未变更的内容跳过。CLI 登录无效、隔离未确认、额度不可用或任一可用窗口剩余低于 25% 时暂停，保留进度。立即检查同样遵循这些条件。
 - 可单独开启历史提炼。立即处理首批，范围包括停用期间的消息，可能消耗较多额度。已扫描的日志持续增量更新。关闭历史后仅继续采集开启期间的消息。关闭主开关会暂停并保留历史选择，重新打开时若历史仍选中，将继续补采。
 - 「刷新状态」查看可访问会话进度、最近同步、累计提交会话数、摘要与索引文件修改时间。仅处理两端会话目录中有可读日志的顶层对话。历史完成指可用资料已处理，不代表长期记忆已收录，缺失日志和未写完的末行留待后续同步。Codex 受调度与额度影响，不保证逐条收录，无法预测整合时间。
@@ -37,7 +37,7 @@
 - 提炼结果及原文路径写入 `~/.codex/memories/extensions/antigravity/`，支持通过 `CODEX_HOME` 指定 Codex 目录。Codex 决定是否收录，忆桥不直接改写摘要、索引或任务表。仅支持沿已有索引核对原话。
 - 开启注入或采集后，程序在 `~/.gemini/config/hooks.json` 合并一个 SessionStart 处理器。缺少摘要时只提供索引检索规则。摘要和索引均不可用或已暂停时返回空结果。既有 Antigravity Hook 配置首次修改前备份到 `%LOCALAPPDATA%\Yiqiao`。该目录同时保存设置、进度和状态。
 - 关闭注入后保留 Hook，返回空结果。开启采集时还会在 `$CODEX_HOME/hooks.json` 合并一个启动处理器。关闭采集后两个处理器均停止触发检查，保留扩展与进度。暂停无法撤回已提交的资料。
-- 「恢复原始配置」确认后移除忆桥的 双端 Hook、可确认归属的扩展资料、设置和进度。保留其他配置、原始会话、程序和已经整合的记忆。遇到归属冲突会保留相关文件。清除进度后重新导入可能重复提交。卸载前先恢复，再删除 EXE 和快捷方式。
+- 「恢复原始配置」确认后移除忆桥的 双端 Hook、由忆桥新增且未修改的信任记录、可确认归属的扩展资料、设置和进度。保留其他配置、原始会话、程序和已经整合的记忆。遇到归属冲突会保留相关文件。清除进度后重新导入可能重复提交。卸载前先恢复，再删除 EXE 和快捷方式。
 - 版本边界和测试结果见 [试用验证记录](docs/phase-one.md)。
 
 ## 先读哪一份

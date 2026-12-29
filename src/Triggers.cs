@@ -28,12 +28,17 @@ partial class Bridge {
         }
         object value;
         var groups=new List<object>();
+        int position=-1;
         if(events.TryGetValue("SessionStart",out value)) {
             var entries=value as System.Collections.IList;
             if(entries==null)throw new IOException("Codex SessionStart 格式不兼容");
             foreach(object entry in entries) {
                 string encoded=Json.Serialize(entry);
-                if(encoded==old.CodexHook)continue;
+                if(encoded==old.CodexHook) {
+                    if(position>=0)throw new IOException("重复的忆桥 Hook");
+                    position=groups.Count;
+                    continue;
+                }
                 if(encoded.IndexOf(" codex-hook",StringComparison.OrdinalIgnoreCase)>=0)
                     throw new IOException("Codex 内已有其他或被修改的忆桥 Hook，已保留");
                 groups.Add(entry);
@@ -41,14 +46,10 @@ partial class Bridge {
         }
         next.CodexHook=null;
         if(next.Collect) {
-            // Use an unquoted shell executable so both cmd and PowerShell accept a quoted bridge path.
-            string shell=Path.Combine(Environment.SystemDirectory,"cmd.exe");
-            if(shell.Contains(" ")||Exe.IndexOfAny("%!$".ToCharArray())>=0||Exe.Contains("\x60"))
-                throw new IOException("请把忆桥放到不含命令行特殊字符的目录");
-            string command=shell+" /d /v:off /c call \""+Exe+"\" codex-hook";
+            string command=HookCommand();
             var group=new {matcher="^startup$",hooks=new[]{new {type="command",command,timeout=10}}};
             next.CodexHook=Json.Serialize(group);
-            groups.Add(group);
+            groups.Insert(position<0?groups.Count:position,group);
         } else if(before==null||!before.Contains(" codex-hook"))return before;
         if(groups.Count>0)events["SessionStart"]=groups;
         else events.Remove("SessionStart");
@@ -58,22 +59,28 @@ partial class Bridge {
         return Json.Serialize(doc);
     }
     static void Install(Options old,Options next) {
-        string agy=Snapshot(Hooks),codex=next.Collect?Snapshot(CodexHooks):null;
-        string planned=next.Collect?PrepareCodex(old,next,codex):null;
+        bool enabling=next.Collect&&!old.Collect;
+        string agy=Snapshot(Hooks),codex=enabling?Snapshot(CodexHooks):null;
+        string planned=enabling?PrepareCodex(old,next,codex):null;
         string written=null;
         bool changed=false,updated=false;
         try {
             Hook(old,next);
             changed=true;
             written=Snapshot(Hooks);
-            if(next.Collect) {
+            if(enabling) {
                 ReplaceSnapshot(CodexHooks,codex,planned);
                 updated=true;
+                EnableTrust(next,planned);
             }
             Save(Config,Json.Serialize(next));
         } catch {
-            if(updated)ReplaceSnapshot(CodexHooks,planned,codex);
-            if(changed&&written!=null)ReplaceSnapshot(Hooks,written,agy);
+            try {
+                if(next.TrustKey!=null&&old.TrustKey==null)RemoveTrust(next);
+            } finally {
+                try {if(updated)ReplaceSnapshot(CodexHooks,planned,codex);}
+                finally {if(changed&&written!=null)ReplaceSnapshot(Hooks,written,agy);}
+            }
             throw;
         }
     }
@@ -81,7 +88,10 @@ partial class Bridge {
         string before=old.CodexHook==null?null:Snapshot(CodexHooks);
         string after=old.CodexHook==null?null:PrepareCodex(old,new Options(),before);
         if(old.CodexHook!=null)ReplaceSnapshot(CodexHooks,before,after);
-        try {if(old.InstalledHook!=null)Hook(old,new Options());}
+        try {
+            RemoveTrust(old);
+            if(old.InstalledHook!=null)Hook(old,new Options());
+        }
         catch {
             if(old.CodexHook!=null)ReplaceSnapshot(CodexHooks,after,before);
             throw;

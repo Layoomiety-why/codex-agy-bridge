@@ -147,11 +147,18 @@ partial class Bridge {
             }
             if(!found)throw new Pause("未获取到额度窗口");
         }
-        public Map Extract(Session session,string contents) {
-            var init=Call("initialize",new {clientInfo=new {name="yiqiao",version="0.4.1"},capabilities=new {experimentalApi=true}});
+        void Initialize() {
+            var init=Call("initialize",new {clientInfo=new {name="yiqiao",version="0.4.2"},capabilities=new {experimentalApi=true}});
             Send(new {method="initialized",@params=new {}});
             if(!String.Equals(Normalize(Val(init,"codexHome")),Normalize(Path.GetDirectoryName(Memory)),StringComparison.OrdinalIgnoreCase))
                 throw new Pause("Codex 目录不匹配");
+        }
+        public Map ListHooks() {
+            Initialize();
+            return Call("hooks/list",new {cwds=new string[0]});
+        }
+        public Map Extract(Session session,string contents) {
+            Initialize();
             var config=Child(Call("config/read",new {includeLayers=false}),"config");
             if(config==null||!(new[]{"","openai"}).Contains(Val(config,"model_provider"))||
                 Val(config,"openai_base_url")!=""||Child(Child(config,"model_providers"),"openai")!=null)
