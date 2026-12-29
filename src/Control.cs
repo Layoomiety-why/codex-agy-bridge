@@ -8,7 +8,7 @@ using System.Globalization;
 using System.Collections.Generic;
 using System.Windows;
 using Map=System.Collections.Generic.Dictionary<string,object>;
-[assembly:System.Reflection.AssemblyVersion("0.4.2.0")]
+[assembly:System.Reflection.AssemblyVersion("0.5.0.0")]
 [assembly:System.Reflection.AssemblyProduct("忆桥")]
 partial class Bridge {
     const string Key="yiqiao-codex-agy-bridge";

@@ -51,6 +51,7 @@ partial class Bridge {
                     "     未提取内容 "+stat("empty")+"     截断 "+stat("clipped")+"     敏感跳过 "+stat("blocked")+
                     "     缺少日志 "+stat("missing")+"     失败 "+stat("errors");
                 label("Report").ToolTip=Note(Status,"");
+                label("Consolidation").Text="上次整合检查    "+stat("consolidation");
                 label("Updates").Text="摘要更新    "+Updated("memory_summary.md")+"      索引更新    "+Updated("MEMORY.md")+"      是否收录由 Codex 决定。";
         };
         window.Closing+=(sender,e)=>{if(busy)e.Cancel=true;};

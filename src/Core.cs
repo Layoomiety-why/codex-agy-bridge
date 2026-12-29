@@ -339,14 +339,15 @@ New Yiqiao phase-one resources are derived summaries, not verified facts. For co
             foreach(var p in Directory.EnumerateFiles(progress,"antigravity-*.json"))
                 if(!known.Contains(p)&&Submitted(Read<Dictionary<string,string>>(p)))submitted++;
         Save(Total,submitted.ToString());
-        Save(Stats,Json.Serialize(new {waiting=round.Waiting,pending=round.Pending,sent=count,
+        string consolidation=Consolidate(round.Reason);
+        Save(Stats,Json.Serialize(new {consolidation,waiting=round.Waiting,pending=round.Pending,sent=count,
             time=DateTime.Now.ToString("yyyy-MM-dd HH:mm"),note=round.Reason,errors,missing,
             blocked,clipped=round.Clipped,empty=round.Empty,tokens=round.Tokens,unknown=round.Unknown}));
         if(options.History)Save(HistoryStatus,(sessions.Count==0?"未发现可访问日志":
             done==sessions.Count?"可访问历史已处理完成":"处理中")+"  "+done+" / "+sessions.Count+" 个会话");
         Save(Status,DateTime.Now.ToString("yyyy-MM-dd HH:mm")+"   提交 "+count+" 个，待闲置或写完 "+round.Waiting+"，待提炼 "+round.Pending+
             "，无可存内容 "+round.Empty+"，截断 "+round.Clipped+"，Token "+round.Tokens+(round.Unknown?"（部分未知）":"")+
-            (round.Reason==""?"":"，暂停 · "+round.Reason)+"，敏感跳过 "+blocked+" 条，失败 "+errors+why+(missing>0?"，缺少日志 "+missing+" 个":""));
+            (round.Reason==""?"":"，暂停 · "+round.Reason)+"，敏感跳过 "+blocked+" 条，失败 "+errors+why+" · "+consolidation+(missing>0?"，缺少日志 "+missing+" 个":""));
         return errors==0&&round.Reason==""?0:2;
     }
 }

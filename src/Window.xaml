@@ -39,7 +39,7 @@
   <DockPanel Margin="0,0,0,15">
    <Button Name="Refresh" DockPanel.Dock="Right" Content="刷新状态"/>
    <TextBlock FontSize="25" FontWeight="Bold" Text="忆桥" Foreground="#192D41" VerticalAlignment="Center"/>
-   <TextBlock Text="v0.4.2" Margin="12,5,0,0" VerticalAlignment="Center" Foreground="#60798C"/>
+   <TextBlock Text="v0.5.0" Margin="12,5,0,0" VerticalAlignment="Center" Foreground="#60798C"/>
   </DockPanel>
   <Border Background="#E2F1EF" CornerRadius="12" Padding="20,16">
    <StackPanel>
@@ -67,13 +67,13 @@
       <TextBlock Grid.Column="3" VerticalAlignment="Center" FontSize="20" Foreground="#759799" Text="→"/>
       <StackPanel Grid.Column="4" Margin="12,0,0,0">
        <TextBlock FontSize="13" Text="长期记忆整合"/>
-       <TextBlock Margin="0,4,0,0" FontSize="16" FontWeight="SemiBold" Foreground="#126D65" Text="由 Codex 调度"/>
+       <TextBlock Margin="0,4,0,0" FontSize="16" FontWeight="SemiBold" Foreground="#126D65" Text="冷却满 6 小时再检查"/>
       </StackPanel>
      </Grid>
     </Border>
-    <TextBlock FontSize="13" Margin="0,11,0,0" Text="默认仅处理开启期间的消息。GPT-6 Luna（Low）提炼会消耗订阅额度，剩余低于 25% 时暂停。"/>
+    <TextBlock FontSize="13" Margin="0,11,0,0" Text="提炼和唤起整合会消耗订阅额度，剩余低于 25% 时暂停。辅助对话用后自动删除。"/>
     <DockPanel Margin="0,12,0,0">
-     <Button Name="Now" DockPanel.Dock="Right" Content="立即检查" ToolTip="立即扫描并提炼已闲置满 6 小时的对话" Background="#126D65" Foreground="White"/>
+     <Button Name="Now" DockPanel.Dock="Right" Content="立即检查" ToolTip="检查提炼与整合，均遵守各自的 6 小时限制" Background="#126D65" Foreground="White"/>
      <StackPanel VerticalAlignment="Center">
       <CheckBox Name="History" Content="导入全部历史对话（含停用期间，可能消耗较多额度）"/>
       <TextBlock Name="Progress" FontSize="13" Margin="0,4,0,0" Foreground="#126D65"/>
@@ -99,6 +99,7 @@
     </UniformGrid>
     <Border Background="#E8EEF2" Height="1"/>
     <TextBlock Name="Report" FontSize="13" Margin="0,9,0,0"/>
+    <TextBlock Name="Consolidation" FontSize="13" Margin="0,5,0,0" TextWrapping="Wrap"/>
     <TextBlock Name="Updates" FontSize="13" Margin="0,5,0,0"/>
    </StackPanel>
   </Border>

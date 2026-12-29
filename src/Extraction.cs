@@ -57,14 +57,16 @@ partial class Bridge {
         }
         throw new Pause("未找到 codex.exe，请检查 PATH");
     }
-    class Worker : IDisposable {
+    partial class Worker : IDisposable {
         const string ExtractionModel="gpt-6-luna", ExtractionEffort="low";
         readonly Process process=new Process();
         readonly Stopwatch clock=Stopwatch.StartNew();
         int sequence;
         public long Tokens=-1;
         public bool Requested;
-        public Worker() {
+        readonly bool native;
+        public Worker(bool native=false) {
+            this.native=native;
             Directory.CreateDirectory(Data);
             var start=new ProcessStartInfo {
                 UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=Data,
@@ -77,7 +79,7 @@ partial class Bridge {
             if(!File.Exists(start.FileName)||!File.Exists(Path.Combine(Home,"mock.py")))throw new Pause("缺少测试服务");
 #else
             start.FileName=CliPath();
-            start.Arguments="app-server -c features.memories=false";
+            start.Arguments=native?"app-server -c memories.max_rollouts_per_startup=0":"app-server -c features.memories=false";
 #endif
             foreach(string key in start.EnvironmentVariables.Keys.Cast<string>().ToArray())
                 if((key.StartsWith("CODEX_",StringComparison.OrdinalIgnoreCase)&&!key.Equals("CODEX_HOME",StringComparison.OrdinalIgnoreCase))||
@@ -95,7 +97,7 @@ partial class Bridge {
             } finally {process.Dispose();}
         }
         void Wait(Task task) {
-            int remaining=150000-(int)clock.ElapsedMilliseconds;
+            int remaining=(native?960000:150000)-(int)clock.ElapsedMilliseconds;
             if(remaining<=0||!task.Wait(remaining))throw new Pause("Codex 超时");
         }
         void Send(object msg) {
@@ -148,7 +150,7 @@ partial class Bridge {
             if(!found)throw new Pause("未获取到额度窗口");
         }
         void Initialize() {
-            var init=Call("initialize",new {clientInfo=new {name="yiqiao",version="0.4.2"},capabilities=new {experimentalApi=true}});
+            var init=Call("initialize",new {clientInfo=new {name="yiqiao",version="0.5.0"},capabilities=new {experimentalApi=true}});
             Send(new {method="initialized",@params=new {}});
             if(!String.Equals(Normalize(Val(init,"codexHome")),Normalize(Path.GetDirectoryName(Memory)),StringComparison.OrdinalIgnoreCase))
                 throw new Pause("Codex 目录不匹配");
@@ -157,12 +159,16 @@ partial class Bridge {
             Initialize();
             return Call("hooks/list",new {cwds=new string[0]});
         }
-        public Map Extract(Session session,string contents) {
+        Map OfficialConfig() {
             Initialize();
             var config=Child(Call("config/read",new {includeLayers=false}),"config");
             if(config==null||!(new[]{"","openai"}).Contains(Val(config,"model_provider"))||
                 Val(config,"openai_base_url")!=""||Child(Child(config,"model_providers"),"openai")!=null)
                 throw new Pause("仅支持官方 OpenAI 提供方");
+            return config;
+        }
+        public Map Extract(Session session,string contents) {
+            OfficialConfig();
             CheckAccount();
             var start=Call("thread/start",new {
                 cwd=Data,ephemeral=true,isolatedDynamicTools=true,environments=new object[0],dynamicTools=new object[0],
